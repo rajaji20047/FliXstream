@@ -343,6 +343,7 @@ class PlayerChoiceCard extends StatelessWidget {
     required this.onTap,
     this.thumbnail,
     this.subtitle,
+    this.subtitleWidget,
     this.description,
     this.selected = false,
     this.progress,
@@ -355,6 +356,10 @@ class PlayerChoiceCard extends StatelessWidget {
   final FutureOr<void> Function()? onTap;
   final Widget? thumbnail;
   final String? subtitle;
+
+  /// A widget shown in place of [subtitle] under the title — the PlavioHD
+  /// stream badges. When set, it replaces the subtitle text.
+  final Widget? subtitleWidget;
   final String? description;
   final bool selected;
   final double? progress;
@@ -469,7 +474,10 @@ class PlayerChoiceCard extends StatelessWidget {
                             height: 1.25,
                           ),
                         ),
-                        if (subtitle?.isNotEmpty == true) ...[
+                        if (subtitleWidget != null) ...[
+                          const SizedBox(height: 3),
+                          subtitleWidget!,
+                        ] else if (subtitle?.isNotEmpty == true) ...[
                           const SizedBox(height: 3),
                           Text(
                             subtitle!,
@@ -525,6 +533,44 @@ class PlayerChoiceCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A row of small badges under a PlavioHD stream link: quality, language,
+/// size and provider name, in that order. The app's own [GlassChip]
+/// (blur off — these sit in a scrolling sheet, where a live filter would
+/// re-sample the backdrop on every scroll frame), with the card's muted
+/// text. Labels are pre-parsed by the caller; an empty list renders
+/// nothing.
+class PlayerStreamBadges extends StatelessWidget {
+  const PlayerStreamBadges({required this.labels, super.key});
+
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = BetterPlayerPanelColors.of(context);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        for (final label in labels)
+          GlassChip(
+            blur: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: colors.muted,
+                  fontSize: 11.5,
+                  fontFamily: 'FigtreeSB',
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

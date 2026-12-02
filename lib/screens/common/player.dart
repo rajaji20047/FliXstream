@@ -2946,14 +2946,23 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final selected = stream.url == _currentPlavioStreamUrl;
     final loading = _loadingProviders.contains(stream.url);
     final error = _providerErrors[stream.url];
-    final detail = stream.displayTitle;
+    // Badges under the link, in the user's order: quality, language, size,
+    // provider. Quality always shows (even the "unknown quality" fallback);
+    // the rest are skipped when the stream carries no value for them.
+    final badges = <String>[
+      stream.quality,
+      if (stream.language != null) stream.language!,
+      if (stream.size != null) stream.size!,
+      if (stream.source != null) stream.source!,
+    ];
     return PlayerChoiceCard(
       kicker: selected ? tr('player_now_playing') : null,
       title: stream.displayName,
       selected: selected,
-      subtitle: loading
-          ? tr('loading_video_sources')
-          : error ?? (detail.isEmpty ? null : detail),
+      subtitle: loading ? tr('loading_video_sources') : error,
+      subtitleWidget: loading || error != null
+          ? null
+          : PlayerStreamBadges(labels: badges),
       trailing: loading
           ? const SizedBox.square(
               dimension: 20,

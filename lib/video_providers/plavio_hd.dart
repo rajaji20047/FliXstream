@@ -57,6 +57,63 @@ class PlavioStream {
     return match?.group(1);
   }
 
+  /// Language label parsed from the title, e.g. "Hindi, English".
+  ///
+  /// Titles are `·`-separated segments such as "1080p · Hindi, English ·
+  /// 15.1 GB", but the first segment is often a release name ("Fight Club
+  /// 1999 2160p HDR10") and other segments are codecs or audio channels
+  /// ("x264", "5.1") — those are skipped, not shown. Null when no segment
+  /// reads as a language (the language only survives inside a release
+  /// name, or the title carries none at all).
+  String? get language {
+    final candidates = _detailParts().where(
+      (part) =>
+          !_isQualityToken(part) &&
+          !_isSizeToken(part) &&
+          !_isJunkPart(part),
+    );
+    if (candidates.isEmpty) return null;
+    return candidates.join(', ');
+  }
+
+  /// File size parsed from the title, e.g. "16.8 GB". Null when the title
+  /// carries no size.
+  String? get size {
+    for (final part in _detailParts()) {
+      if (_isSizeToken(part)) return part;
+    }
+    return null;
+  }
+
+  /// The title's `·`-separated segments, trimmed, empties dropped.
+  List<String> _detailParts() => displayTitle
+      .split('·')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+
+  static bool _isQualityToken(String part) => RegExp(
+        r'^(\d{3,4}p|4k|8k|uhd|hd|sd)$',
+        caseSensitive: false,
+      ).hasMatch(part);
+
+  static bool _isSizeToken(String part) => RegExp(
+        r'^\d+(\.\d+)?\s*(gb|mb|kb|tb)$',
+        caseSensitive: false,
+      ).hasMatch(part);
+
+  /// A segment that is a release name, codec, or audio-channel label
+  /// rather than a language: it carries a year, an embedded quality, a
+  /// codec or format word, an audio-channel figure, a file extension, or
+  /// is just far too long to be a language label.
+  static bool _isJunkPart(String part) {
+    if (part.length > 40) return true;
+    return RegExp(
+      r'\b(19|20)\d{2}\b|\b\d{3,4}p\b|\b(x264|x265|h264|h265|hevc|avc|bluray|web-?dl|webrip|hdr10?|dolby|dts|esub)\b|\b\d\.\d\b|\.(mkv|mp4|avi|mov)\b',
+      caseSensitive: false,
+    ).hasMatch(part);
+  }
+
   /// Single-line display name: addon names are single-line in practice,
   /// but never let a stray newline break the row layout.
   String get displayName => _singleLine(name);
