@@ -124,33 +124,6 @@ class AboutPage extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: AppSpace.xxl),
-                      SettingsGroup(
-                        title: tr('follow_cinemax'),
-                        children: [
-                          _LinkRow(
-                            icon: PhosphorIcons.instagramLogo(),
-                            label: 'Instagram',
-                            uri: 'https://instagram.com/sanji.d.chelari',
-                          ),
-                          _LinkRow(
-                            icon: PhosphorIcons.telegramLogo(),
-                            label: 'Telegram',
-                            uri: 'https://t.me/FliXtended',
-                          ),
-                          _LinkRow(
-                            icon: PhosphorIcons.githubLogo(),
-                            label: 'GitHub',
-                            uri:
-                                'https://github.com/whytechofficial/FliXtended',
-                          ),
-                          _LinkRow(
-                            icon: PhosphorIcons.envelopeSimple(),
-                            label: 'aadilsamjeed@gmail.com',
-                            uri: 'mailto:aadilsamjeed@gmail.com',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.xxl),
                       Text(
                         tr('made_with'),
                         textAlign: TextAlign.center,
@@ -196,27 +169,3 @@ class AboutPage extends StatelessWidget {
 
 Future<void> _open(String uri) =>
     launchUrl(Uri.parse(uri), mode: LaunchMode.externalApplication);
-
-/// A place to follow FlixQuest, which opens outside the app.
-class _LinkRow extends StatelessWidget {
-  const _LinkRow({required this.icon, required this.label, required this.uri});
-
-  final IconData icon;
-  final String label;
-  final String uri;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListRow(
-      icon: icon,
-      label: label,
-      showsNext: false,
-      trailing: Icon(
-        PhosphorIcons.arrowSquareOut(),
-        size: 18,
-        color: AppPalette.of(context).mutedText,
-      ),
-      onTap: () => _open(uri),
-    );
-  }
-}
