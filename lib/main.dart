@@ -177,19 +177,6 @@ void main() async {
       const Duration(seconds: 10),
     );
   } catch (_) {}
-  HttpOverrides.global = MyHttpOverrides();
-  HomeWidgetNavigationService.configure(
-    source: () => (
-      language: settingsProvider.appLanguage,
-      useProxy: settingsProvider.enableProxy,
-      proxy: appDependencyProvider.tmdbProxy,
-    ),
-  );
-  try {
-    await MediaLinkNavigationService.initialize().timeout(
-      const Duration(seconds: 10),
-    );
-  } catch (_) {}
   runApp(EasyLocalization(
     supportedLocales: Translation.all,
     path: 'assets/translations',

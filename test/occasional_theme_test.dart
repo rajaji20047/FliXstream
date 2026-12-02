@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('OccasionalTheme', () {
-    test('uses built-in Christmas palette and effect type', () {
+    test('uses built-in Christmas palette', () {
       final theme = OccasionalTheme.fromJson(<String, dynamic>{
         'enabled': true,
         'id': 'christmas',
@@ -16,7 +16,7 @@ void main() {
       expect(theme.displayName, 'Christmas');
       expect(theme.primaryColor, const Color(0xFFC62828));
       expect(theme.secondaryColor, const Color(0xFF2E7D32));
-      expect(theme.effect.type, OccasionalEffectType.snow);
+      expect(theme.effect.type, OccasionalEffectType.none);
       expect(theme.effect.enabled, isTrue);
     });
 

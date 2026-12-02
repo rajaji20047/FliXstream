@@ -7,11 +7,9 @@ import '../../catalog/media_item.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../models/list_theme.dart';
-import '../../provider/app_dependency_provider.dart';
 import '../../provider/named_lists_provider.dart';
 import '../../widgets/list_theme_symbols.dart';
 import '../../widgets/liquid_glass.dart';
-import '../../widgets/occasional_effect_overlay.dart';
 import '../widgets/named_list_cover_sheet.dart';
 import '../widgets/named_list_dialogs.dart';
 import '../widgets/page_kit.dart';
@@ -24,18 +22,15 @@ import '../widgets/poster_grid.dart';
 ///
 /// Beta90 item 20: a list whose title matches a [ListTheme] keyword
 /// (Marvel, horror, Oscar…) takes that theme inside this screen ONLY —
-/// its colours as the background tint and kicker accent, plus the FULL
-/// effects overlay ([OccasionalEffectOverlay] with the theme's effect,
-/// the same overlay the seasonal effects use), scoped to this screen.
+/// its colours as the background tint and kicker accent.
 /// Beta91 item 5: the theme's OWN symbols float around too — the
 /// subject's icons ([ListThemeSymbolsOverlay]: Batman's bat, Superman's
 /// S, the Flash bolt, Iron Man's arc reactor, Captain America's shield,
 /// lightsabers, John Wick's coat, gun, bullets and pencil), drawn as
 /// simple original shapes. The rest of the app stays on the default
 /// charcoal+gold, and generic titles ("my favorites", "watch later")
-/// match no theme, so this screen is exactly as before for them. Both
-/// overlays honour the user's effects toggle and reduced motion, like
-/// the seasonal one does.
+/// match no theme, so this screen is exactly as before for them. The
+/// symbols honour reduced motion.
 class NamedListDetailScreen extends StatelessWidget {
   const NamedListDetailScreen({required this.listId, super.key});
 
@@ -47,17 +42,6 @@ class NamedListDetailScreen extends StatelessWidget {
     final lists = context.watch<NamedListsProvider>();
     final list = lists.listById(listId);
     final theme = ListTheme.detect(list?.name ?? '');
-    final occasionalTheme = theme?.toOccasionalTheme();
-    // The user's effects toggle gates the list effects, as it gates the
-    // seasonal ones; a missing provider (a bare widget test) leaves
-    // them on rather than breaking the screen.
-    var effectsEnabled = true;
-    try {
-      effectsEnabled =
-          context.watch<AppDependencyProvider>().occasionalEffectsEnabled;
-    } catch (_) {
-      effectsEnabled = true;
-    }
     final background = theme == null
         ? palette.page
         : theme.backgroundFor(Theme.of(context).brightness);
@@ -211,24 +195,13 @@ class NamedListDetailScreen extends StatelessWidget {
                       ),
               ),
             ),
-            // The full effects overlay, scoped to this screen and above
-            // the posters like the seasonal overlay sits above the app:
-            // non-interactive, so taps pass straight through to the grid.
-            if (occasionalTheme != null)
-              Positioned.fill(
-                child: OccasionalEffectOverlay(
-                  theme: occasionalTheme,
-                  enabled: effectsEnabled,
-                ),
-              ),
-            // The theme's own floating symbols (beta91 item 5), above
-            // the generic effects: the subject's icons drifting around
-            // the screen, non-interactive like the overlay above.
+            // The theme's own floating symbols (beta91 item 5): the
+            // subject's icons drifting around the screen, non-interactive.
             if (theme != null)
               Positioned.fill(
                 child: ListThemeSymbolsOverlay(
                   theme: theme,
-                  enabled: effectsEnabled,
+                  enabled: true,
                 ),
               ),
           ],

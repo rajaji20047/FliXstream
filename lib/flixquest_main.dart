@@ -15,7 +15,6 @@ import 'provider/app_dependency_provider.dart';
 import 'provider/recently_watched_provider.dart';
 import 'provider/settings_provider.dart';
 import 'screens/user/user_state.dart';
-import 'widgets/occasional_effect_overlay.dart';
 import 'widgets/app_presentation.dart';
 import 'provider/bookmark_provider.dart';
 import 'provider/named_lists_provider.dart';
@@ -253,20 +252,6 @@ class _FlixQuestState extends State<FlixQuest>
                         else
                           MobileUpdateGate(
                               child: child ?? const SizedBox.shrink()),
-                        // Mounted for television too, same as mobile: the
-                        // overlay is non-interactive and its visibility
-                        // wiring (shouldShowOccasionalEffects) already
-                        // suppresses it where effects do not belong, so TV
-                        // gets the seasonal effects (Diwali from Nov 6)
-                        // that mobile already shows.
-                        OccasionalEffectOverlay(
-                          theme: appDependencyProvider.activeOccasionalTheme,
-                          enabled: appDependencyProvider
-                              .shouldShowOccasionalEffects,
-                          visibilityListenable: appDependencyProvider,
-                          visibilityResolver: () => appDependencyProvider
-                              .shouldShowOccasionalEffects,
-                        ),
                       ],
                     ),
                   ),

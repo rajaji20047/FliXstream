@@ -211,19 +211,6 @@ class _SettingsState extends State<Settings> {
                           _OccasionalThemeChoiceTile(
                             provider: appDependencies,
                           ),
-                        if (occasionalCatalog.enabled &&
-                            appDependencies.occasionalThemeEnabled &&
-                            occasionalCatalog.effectsEnabled &&
-                            occasionalCatalog.allowUserEffectsToggle)
-                          SwitchRow(
-                            value: appDependencies.occasionalEffectsEnabled,
-                            icon: PhosphorIcons.confetti(),
-                            label: tr('seasonal_effects'),
-                            subtitle: tr('seasonal_effects_description'),
-                            onChanged: (value) {
-                              appDependencies.occasionalEffectsEnabled = value;
-                            },
-                          ),
                         ListRow(
                           icon: PhosphorIcons.play(),
                           label: tr('player_settings'),

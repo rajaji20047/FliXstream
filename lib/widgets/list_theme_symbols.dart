@@ -18,9 +18,8 @@ import '../models/list_theme.dart';
 ///
 /// [ListThemeSymbolsOverlay] is the animated layer: it sits above the
 /// posters in the list detail screen only, is non-interactive, and
-/// honours the user's effects toggle (via [enabled]) and reduced
-/// motion, exactly like [OccasionalEffectOverlay]. [ListSymbolIcon]
-/// draws one symbol statically, for the franchise covers.
+/// honours reduced motion and its [enabled] gate.
+/// [ListSymbolIcon] draws one symbol statically, for the franchise covers.
 
 /// One floating symbol: its shape, and the letter it carries when the
 /// shape is a letter tile.

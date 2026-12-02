@@ -13,7 +13,6 @@ class AppDependencies {
   static const OCCASIONAL_THEME = 'occasionalTheme';
   static const OCCASIONAL_THEME_SELECTION = 'occasionalThemeSelection';
   static const OCCASIONAL_THEME_ENABLED = 'occasionalThemeEnabled';
-  static const OCCASIONAL_EFFECTS_ENABLED = 'occasionalEffectsEnabled';
   static const AMBIENT_MODE_ENABLED = 'ambientModeEnabled';
 
   Future<void> setFlixQuestUrl(String value) async {
@@ -72,14 +71,6 @@ class AppDependencies {
 
   Future<bool> getOccasionalThemeEnabled() async {
     return sharedPrefsSingleton.getBool(OCCASIONAL_THEME_ENABLED) ?? true;
-  }
-
-  Future<void> setOccasionalEffectsEnabled(bool value) async {
-    await sharedPrefsSingleton.setBool(OCCASIONAL_EFFECTS_ENABLED, value);
-  }
-
-  Future<bool> getOccasionalEffectsEnabled() async {
-    return sharedPrefsSingleton.getBool(OCCASIONAL_EFFECTS_ENABLED) ?? true;
   }
 
   Future<void> setAmbientModeEnabled(bool value) async {

@@ -329,8 +329,6 @@ class _MobileNavBarState extends State<MobileNavBar>
         // on. This reverses beta106's solid nav (Aadil, Nov 27:
         // "we will enable it on pills" — the navigation bar
         // included). Toggle off renders the flat M3 tonal panel.
-        // Beta93 item 4: Christmas snow settles on the nav pill.
-        snowCap: true,
         child: SizedBox(
           height: MobileNavBar.height,
           child: MediaQuery.withClampedTextScaling(

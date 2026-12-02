@@ -85,8 +85,8 @@ void main() {
     });
   });
 
-  group('beta85 redesign: seasonal effects still work', () {
-    test('Christmas resolves on Dec 1 with the snow effect', () {
+  group('beta85 redesign: seasonal themes still resolve', () {
+    test('Christmas resolves on Dec 1 with no effect', () {
       final catalog = OccasionalThemeCatalog.builtIn(
         now: DateTime.utc(2026, 12, 1),
       );
@@ -95,7 +95,7 @@ void main() {
         now: DateTime.utc(2026, 12, 1),
       );
       expect(active?.id, 'christmas');
-      expect(active?.effect.type, OccasionalEffectType.snow);
+      expect(active?.effect.type, OccasionalEffectType.none);
       expect(active?.effect.enabled, isTrue);
     });
   });

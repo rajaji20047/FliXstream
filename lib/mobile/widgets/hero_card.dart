@@ -224,9 +224,6 @@ class _HeroCardState extends State<HeroCard> {
                                     onArtwork: true,
                                     primary: true,
                                     glass: true,
-                                    // Beta93 item 4: Christmas snow settles
-                                    // on the hero buttons.
-                                    snowCap: true,
                                     busy: _starting,
                                     icon: PhosphorIcons.play(
                                       PhosphorIconsStyle.fill,
@@ -241,9 +238,6 @@ class _HeroCardState extends State<HeroCard> {
                                 child: PillButton(
                                   onArtwork: true,
                                   glass: true,
-                                  // Beta93 item 4: Christmas snow settles
-                                  // on the hero buttons.
-                                  snowCap: true,
                                   icon: saved
                                       ? PhosphorIcons.check()
                                       : PhosphorIcons.plus(),

@@ -530,14 +530,14 @@ class Styles {
       required AppColor appColor,
       bool compactCorners = false,
       // Accepted for call-site compatibility but intentionally NOT applied
-      // to colors: the design rule is that a seasonal theme contributes
-      // EFFECTS ONLY (bats, bulbs, fireworks, theme pictures, rendered by
-      // the occasional-effects overlay), while the chosen base theme always
-      // owns backgrounds and colors — Light stays light, Dark stays the
+      // to colors: the design rule is that a seasonal theme never owns
+      // backgrounds or colors — Light stays light, Dark stays the
       // brand dark, AMOLED stays true black, whatever season is active.
       // That is what used to defeat AMOLED: the seasonal background and
       // scheme replaced the lights-out black while a season was active.
-      // Ambient mode is separate from seasons and still tints, as before.
+      // The seasonal logo is applied separately (effectiveLogoUrl); the
+      // seasonal effects overlay is removed. Ambient mode is separate
+      // from seasons and still tints, as before.
       OccasionalTheme? occasionalTheme,
       Color? ambientColor}) {
     // 'system' follows the device: dark system -> dark theme, light system

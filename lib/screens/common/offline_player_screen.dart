@@ -57,7 +57,6 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
   RecentProvider? _recent;
   late final AppDependencyProvider _appDependencies;
   late final StreamingDndSession _streamingDnd;
-  int? _occasionalEffectsSuppressionId;
   late final WellnessPlaybackTracker _wellnessTracker;
   late final String _wellnessSessionId;
   bool _completed = false;
@@ -96,11 +95,6 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
     );
     _appDependencies =
         Provider.of<AppDependencyProvider>(context, listen: false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _occasionalEffectsSuppressionId != null) return;
-      _occasionalEffectsSuppressionId =
-          _appDependencies.suppressOccasionalEffects();
-    });
   }
 
   @override
@@ -635,15 +629,6 @@ class _OfflinePlayerScreenState extends State<OfflinePlayerScreen> {
       unawaited(_saveResumePosition());
       unawaited(_persistWellnessSession(syncImmediately: true));
       _controller.dispose();
-    }
-    final suppressionId = _occasionalEffectsSuppressionId;
-    if (suppressionId != null) {
-      _occasionalEffectsSuppressionId = null;
-      // Keep effects suppressed through the outgoing route frame. This also
-      // overlaps safely with a replacement player's newly acquired scope.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _appDependencies.releaseOccasionalEffectsSuppression(suppressionId);
-      });
     }
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.portraitUp,

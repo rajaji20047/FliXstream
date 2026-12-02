@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 enum OccasionalEffectType {
   none,
-  snow,
   confetti,
   fireworks,
   petals,
@@ -350,7 +349,7 @@ class OccasionalTheme {
             tertiary: Color(0xFFD4AF37),
             lightBackground: Color(0xFFFFFBF5),
             darkBackground: Color(0xFF0C1710),
-            effectType: OccasionalEffectType.snow,
+            effectType: OccasionalEffectType.none,
           ),
         'ethiopian_new_year' ||
         'ethiopian-new-year' ||
@@ -453,8 +452,6 @@ class OccasionalThemeCatalog {
   const OccasionalThemeCatalog({
     required this.enabled,
     required this.allowUserSelection,
-    required this.effectsEnabled,
-    required this.allowUserEffectsToggle,
     required this.themes,
     this.defaultThemeId = '',
     this.schemaVersion = 2,
@@ -463,8 +460,6 @@ class OccasionalThemeCatalog {
   const OccasionalThemeCatalog.disabled()
       : enabled = false,
         allowUserSelection = false,
-        effectsEnabled = false,
-        allowUserEffectsToggle = false,
         defaultThemeId = '',
         schemaVersion = 2,
         themes = const <OccasionalTheme>[];
@@ -514,8 +509,6 @@ class OccasionalThemeCatalog {
     return OccasionalThemeCatalog(
       enabled: true,
       allowUserSelection: true,
-      effectsEnabled: true,
-      allowUserEffectsToggle: true,
       themes: themes,
     );
   }
@@ -567,8 +560,6 @@ class OccasionalThemeCatalog {
 
   final bool enabled;
   final bool allowUserSelection;
-  final bool effectsEnabled;
-  final bool allowUserEffectsToggle;
   final String defaultThemeId;
   final int schemaVersion;
   final List<OccasionalTheme> themes;
@@ -607,8 +598,6 @@ class OccasionalThemeCatalog {
       return OccasionalThemeCatalog(
         enabled: legacy.enabled,
         allowUserSelection: false,
-        effectsEnabled: true,
-        allowUserEffectsToggle: false,
         themes: legacy.id.isEmpty ? const [] : <OccasionalTheme>[legacy],
         schemaVersion: 1,
       );
@@ -632,11 +621,6 @@ class OccasionalThemeCatalog {
       enabled: enabled,
       allowUserSelection:
           OccasionalTheme.parseBool(json['allow_user_selection']),
-      effectsEnabled: json.containsKey('effects_enabled')
-          ? OccasionalTheme.parseBool(json['effects_enabled'])
-          : true,
-      allowUserEffectsToggle:
-          OccasionalTheme.parseBool(json['allow_user_effects_toggle']),
       defaultThemeId:
           (json['default_theme_id'] ?? '').toString().trim().toLowerCase(),
       schemaVersion: OccasionalTheme.parseInt(
@@ -682,8 +666,6 @@ class OccasionalThemeCatalog {
         'schema_version': schemaVersion,
         'enabled': enabled,
         'allow_user_selection': allowUserSelection,
-        'effects_enabled': effectsEnabled,
-        'allow_user_effects_toggle': allowUserEffectsToggle,
         'default_theme_id': defaultThemeId,
         'themes': themes.map((theme) => theme.toJson()).toList(),
       };

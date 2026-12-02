@@ -314,7 +314,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   String? _lastAnalyticsError;
   DateTime? _lastAnalyticsErrorAt;
   late final AppDependencyProvider _appDependencies;
-  int? _occasionalEffectsSuppressionId;
 
   /// The viewer's per-title audio/quality picks, remembered across sessions.
   final PlaybackPreferenceStore _playbackPrefs = PlaybackPreferenceStore();
@@ -369,11 +368,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     super.initState();
     _appDependencies =
         Provider.of<AppDependencyProvider>(context, listen: false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _occasionalEffectsSuppressionId != null) return;
-      _occasionalEffectsSuppressionId =
-          _appDependencies.suppressOccasionalEffects();
-    });
     _analyticsSessionStartedAt = DateTime.now();
     _analyticsSessionId =
         '${_analyticsSessionStartedAt.microsecondsSinceEpoch}-${identityHashCode(this)}';
@@ -2116,15 +2110,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     _betterPlayerControllerInitialized = false;
     settings.removeListener(_syncAmbientGlowSetting);
     settings.removeListener(_syncAutoPipSetting);
-    final suppressionId = _occasionalEffectsSuppressionId;
-    if (suppressionId != null) {
-      _occasionalEffectsSuppressionId = null;
-      // Keep effects suppressed through the outgoing route frame. This also
-      // overlaps safely with a replacement player's newly acquired scope.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _appDependencies.releaseOccasionalEffectsSuppression(suppressionId);
-      });
-    }
     // _resetTimer?.cancel();
     _progressCheckTimer?.cancel();
     _tvNextEpisodeTimer?.cancel();

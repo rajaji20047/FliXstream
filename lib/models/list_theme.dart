@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'occasional_theme.dart';
-
 /// Per-list theming for the list detail screen (beta90 item 20, beta91
 /// item 5).
 ///
@@ -9,9 +7,7 @@ import 'occasional_theme.dart';
 /// one of these themes, and the detail screen alone takes that theme's
 /// colours (background tint + accent) and its floating symbols (the
 /// subject's OWN icons, painted by [ListThemeSymbolsOverlay] in
-/// `lib/widgets/list_theme_symbols.dart`) plus the full effects overlay
-/// ([OccasionalEffectOverlay] with the theme's [OccasionalEffectType],
-/// the same overlay the seasonal Christmas/Diwali effects use). The rest
+/// `lib/widgets/list_theme_symbols.dart`). The rest
 /// of the app stays on the default charcoal+gold.
 ///
 /// A theme is the subject's own symbols floating around the list screen
@@ -35,7 +31,6 @@ class ListTheme {
     required this.primary,
     required this.secondary,
     required this.tertiary,
-    required this.effectType,
     required this.darkBackground,
     required this.lightBackground,
     this.isFranchise = false,
@@ -56,9 +51,6 @@ class ListTheme {
   final Color primary;
   final Color secondary;
   final Color tertiary;
-
-  /// The full-screen effect for this theme (sparkles, bats, stars…).
-  final OccasionalEffectType effectType;
 
   /// The detail screen's background tint in each brightness.
   final Color darkBackground;
@@ -85,27 +77,6 @@ class ListTheme {
 
   Color backgroundFor(Brightness brightness) =>
       brightness == Brightness.dark ? darkBackground : lightBackground;
-
-  /// The seasonal-theme shape the effects overlay already understands:
-  /// enabled, with this theme's colours and effect. The overlay itself
-  /// still honours reduced motion and the app being backgrounded.
-  OccasionalTheme toOccasionalTheme() => OccasionalTheme(
-        id: 'list-$id',
-        displayName: displayName,
-        enabled: true,
-        userSelectable: false,
-        priority: 0,
-        primaryColor: primary,
-        secondaryColor: secondary,
-        tertiaryColor: tertiary,
-        lightBackgroundColor: lightBackground,
-        darkBackgroundColor: darkBackground,
-        effect: OccasionalEffect(
-          enabled: true,
-          type: effectType,
-          colors: <Color>[primary, secondary, tertiary],
-        ),
-      );
 
   /// A title with every non-alphanumeric run collapsed to one space,
   /// so "Sci-Fi", "sci fi" and "SCI-FI" all read the same, and a
@@ -220,7 +191,6 @@ class ListTheme {
       primary: Color(0xFFE62429),
       secondary: Color(0xFFD4AF37),
       tertiary: Color(0xFF3A6EA5),
-      effectType: OccasionalEffectType.sparkles,
       darkBackground: Color(0xFF1A0D0E),
       lightBackground: Color(0xFFFFF5F5),
       isFranchise: true,
@@ -268,7 +238,6 @@ class ListTheme {
       primary: Color(0xFF1565C0),
       secondary: Color(0xFFD32F2F),
       tertiary: Color(0xFFFFD600),
-      effectType: OccasionalEffectType.fireworks,
       darkBackground: Color(0xFF0A1220),
       lightBackground: Color(0xFFF0F6FF),
       isFranchise: true,
@@ -303,7 +272,6 @@ class ListTheme {
       primary: Color(0xFFFFE81F),
       secondary: Color(0xFF4A90D9),
       tertiary: Color(0xFFFFFFFF),
-      effectType: OccasionalEffectType.stars,
       darkBackground: Color(0xFF0B0B12),
       lightBackground: Color(0xFFFFFBEB),
       isFranchise: true,
@@ -335,7 +303,6 @@ class ListTheme {
       primary: Color(0xFFD4AF37),
       secondary: Color(0xFF212121),
       tertiary: Color(0xFFB71C1C),
-      effectType: OccasionalEffectType.sparkles,
       darkBackground: Color(0xFF12100A),
       lightBackground: Color(0xFFFFFBF0),
       isFranchise: true,
@@ -349,7 +316,6 @@ class ListTheme {
       primary: Color(0xFF3949AB),
       secondary: Color(0xFF00BCD4),
       tertiary: Color(0xFFFFD54F),
-      effectType: OccasionalEffectType.stars,
       darkBackground: Color(0xFF0D1020),
       lightBackground: Color(0xFFF2F4FF),
       isFranchise: true,
@@ -380,7 +346,6 @@ class ListTheme {
       primary: Color(0xFFEC407A),
       secondary: Color(0xFF7E57C2),
       tertiary: Color(0xFFFFD54F),
-      effectType: OccasionalEffectType.sparkles,
       darkBackground: Color(0xFF1B0F1E),
       lightBackground: Color(0xFFFFF5FA),
       isFranchise: true,
@@ -408,7 +373,6 @@ class ListTheme {
       primary: Color(0xFFFF6D00),
       secondary: Color(0xFF6A1B9A),
       tertiary: Color(0xFF212121),
-      effectType: OccasionalEffectType.bats,
       darkBackground: Color(0xFF140B18),
       lightBackground: Color(0xFFFFF8F0),
     ),
@@ -419,7 +383,6 @@ class ListTheme {
       primary: Color(0xFFD4AF37),
       secondary: Color(0xFFFFF3C4),
       tertiary: Color(0xFF8C6D1F),
-      effectType: OccasionalEffectType.sparkles,
       darkBackground: Color(0xFF171204),
       lightBackground: Color(0xFFFFFDF2),
     ),
@@ -430,7 +393,6 @@ class ListTheme {
       primary: Color(0xFFFFD54F),
       secondary: Color(0xFFFF7043),
       tertiary: Color(0xFF66BB6A),
-      effectType: OccasionalEffectType.confetti,
       darkBackground: Color(0xFF191408),
       lightBackground: Color(0xFFFFFBEB),
     ),
@@ -441,7 +403,6 @@ class ListTheme {
       primary: Color(0xFFFF3D00),
       secondary: Color(0xFFFFC400),
       tertiary: Color(0xFFD50000),
-      effectType: OccasionalEffectType.fireworks,
       darkBackground: Color(0xFF1A0D08),
       lightBackground: Color(0xFFFFF6F0),
     ),
@@ -452,7 +413,6 @@ class ListTheme {
       primary: Color(0xFFD81B60),
       secondary: Color(0xFFAD1457),
       tertiary: Color(0xFFF48FB1),
-      effectType: OccasionalEffectType.hearts,
       darkBackground: Color(0xFF1B0B12),
       lightBackground: Color(0xFFFFF7FA),
     ),
@@ -463,7 +423,6 @@ class ListTheme {
       primary: Color(0xFF00B0FF),
       secondary: Color(0xFF7C4DFF),
       tertiary: Color(0xFF00E5FF),
-      effectType: OccasionalEffectType.stars,
       darkBackground: Color(0xFF08131C),
       lightBackground: Color(0xFFF0F9FF),
     ),
@@ -474,7 +433,6 @@ class ListTheme {
       primary: Color(0xFF90A4AE),
       secondary: Color(0xFF37474F),
       tertiary: Color(0xFF00BCD4),
-      effectType: OccasionalEffectType.sparkles,
       darkBackground: Color(0xFF0D1214),
       lightBackground: Color(0xFFF2F5F6),
     ),
@@ -485,7 +443,6 @@ class ListTheme {
       primary: Color(0xFF7E57C2),
       secondary: Color(0xFF26A69A),
       tertiary: Color(0xFFFFCA28),
-      effectType: OccasionalEffectType.confetti,
       darkBackground: Color(0xFF15101C),
       lightBackground: Color(0xFFFFFBFF),
     ),
@@ -496,7 +453,6 @@ class ListTheme {
       primary: Color(0xFFB71C1C),
       secondary: Color(0xFF616161),
       tertiary: Color(0xFFD4AF37),
-      effectType: OccasionalEffectType.sparkles,
       darkBackground: Color(0xFF120B0B),
       lightBackground: Color(0xFFFFF7F7),
     ),
@@ -507,7 +463,6 @@ class ListTheme {
       primary: Color(0xFF7B1FA2),
       secondary: Color(0xFF00BCD4),
       tertiary: Color(0xFFFFD54F),
-      effectType: OccasionalEffectType.stars,
       darkBackground: Color(0xFF120A1C),
       lightBackground: Color(0xFFFBF5FF),
     ),
@@ -518,7 +473,6 @@ class ListTheme {
       primary: Color(0xFF1565C0),
       secondary: Color(0xFFD32F2F),
       tertiary: Color(0xFFFFD600),
-      effectType: OccasionalEffectType.fireworks,
       darkBackground: Color(0xFF0A1220),
       lightBackground: Color(0xFFF0F6FF),
     ),

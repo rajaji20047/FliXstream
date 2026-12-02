@@ -55,7 +55,7 @@ final client = HttpClient();
 const retryOptions = RetryOptions(
     maxDelay: Duration(milliseconds: 300),
     delayFactor: Duration(seconds: 0),
-    maxAttempts: 100000);
+    maxAttempts: 3);
 const timeOut = Duration(seconds: 60);
 
 const retryOptionsStream = RetryOptions(
@@ -90,7 +90,7 @@ final CacheManager _sharedImageCache = CacheManager(
   Config(
     'flixquest-images',
     stalePeriod: const Duration(days: 15),
-    maxNrOfCacheObjects: 180,
+    maxNrOfCacheObjects: 600,
   ),
 );
 

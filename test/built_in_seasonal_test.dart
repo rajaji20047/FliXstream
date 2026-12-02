@@ -5,14 +5,12 @@ import 'package:flixquest/models/occasional_theme.dart';
 
 void main() {
   group('built-in seasonal catalog', () {
-    test('it is on, selectable, and animated', () {
+    test('it is on and selectable', () {
       final catalog = OccasionalThemeCatalog.builtIn(
         now: DateTime.utc(2026, 11, 2),
       );
       expect(catalog.enabled, isTrue);
       expect(catalog.allowUserSelection, isTrue);
-      expect(catalog.effectsEnabled, isTrue);
-      expect(catalog.allowUserEffectsToggle, isTrue);
       // Every season survived construction: a misspelled id would land
       // here disabled instead of being dropped silently.
       expect(
@@ -53,7 +51,7 @@ void main() {
       expect(activeOn(DateTime.utc(2026, 12, 25))?.id, 'christmas');
       expect(
         activeOn(DateTime.utc(2026, 12, 25))?.effect.type,
-        OccasionalEffectType.snow,
+        OccasionalEffectType.none,
       );
       expect(activeOn(DateTime.utc(2027, 1, 1))?.id, 'new_year');
       expect(

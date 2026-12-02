@@ -127,18 +127,14 @@ class AppDependencyProvider extends ChangeNotifier {
       const OccasionalThemeCatalog.disabled();
   String _selectedOccasionalThemeId = 'automatic';
   bool _occasionalThemeEnabled = true;
-  bool _occasionalEffectsEnabled = true;
   bool _ambientModeEnabled = false;
   int _nextAmbientScopeId = 0;
   final Map<int, Color?> _ambientScopes = <int, Color?>{};
-  int _nextEffectSuppressionId = 0;
-  final Set<int> _effectSuppressionScopes = <int>{};
   Timer? _occasionalThemeBoundaryTimer;
 
   OccasionalThemeCatalog get occasionalThemeCatalog => _occasionalThemeCatalog;
   String get selectedOccasionalThemeId => _selectedOccasionalThemeId;
   bool get occasionalThemeEnabled => _occasionalThemeEnabled;
-  bool get occasionalEffectsEnabled => _occasionalEffectsEnabled;
   bool get ambientModeEnabled => _ambientModeEnabled;
   Color? get activeAmbientColor {
     if (!_ambientModeEnabled || activeOccasionalTheme != null) return null;
@@ -157,23 +153,6 @@ class AppDependencyProvider extends ChangeNotifier {
       : _occasionalThemeCatalog.resolve(
           selectedThemeId: _selectedOccasionalThemeId,
         );
-  bool get shouldShowOccasionalEffects {
-    final theme = activeOccasionalTheme;
-    return theme != null &&
-        _occasionalThemeCatalog.effectsEnabled &&
-        _occasionalEffectsEnabled &&
-        _effectSuppressionScopes.isEmpty &&
-        theme.effect.enabled &&
-        theme.effect.type != OccasionalEffectType.none;
-  }
-
-  /// Beta93 item 4: snow caps on glass chrome show only while falling
-  /// snow is active — the same gate as the overlay (theme active, effects
-  /// on, no player suppression), narrowed to the snow effect type.
-  bool get showSnowCaps =>
-      shouldShowOccasionalEffects &&
-      activeOccasionalTheme?.effect.type == OccasionalEffectType.snow;
-
   String get effectiveLogoUrl {
     final occasionalLogo = activeOccasionalTheme?.logoUrl.trim() ?? '';
     if (occasionalLogo.isNotEmpty) return occasionalLogo;
@@ -365,8 +344,6 @@ class AppDependencyProvider extends ChangeNotifier {
     _selectedOccasionalThemeId =
         (await _preferences.getOccasionalThemeSelection()).trim().toLowerCase();
     _occasionalThemeEnabled = await _preferences.getOccasionalThemeEnabled();
-    _occasionalEffectsEnabled =
-        await _preferences.getOccasionalEffectsEnabled();
     if (!preserveSelection) _normalizeOccasionalThemeSelection(persist: true);
     _scheduleOccasionalThemeBoundary();
     notifyListeners();
@@ -402,19 +379,6 @@ class AppDependencyProvider extends ChangeNotifier {
     _ambientScopes.remove(id);
     if (wasActive == activeAmbientColor) return;
     notifyListeners();
-  }
-
-  int suppressOccasionalEffects() {
-    final id = ++_nextEffectSuppressionId;
-    final wasSuppressed = _effectSuppressionScopes.isNotEmpty;
-    _effectSuppressionScopes.add(id);
-    if (!wasSuppressed) notifyListeners();
-    return id;
-  }
-
-  void releaseOccasionalEffectsSuppression(int id) {
-    if (!_effectSuppressionScopes.remove(id)) return;
-    if (_effectSuppressionScopes.isEmpty) notifyListeners();
   }
 
   set occasionalThemeCatalog(OccasionalThemeCatalog value) =>
@@ -457,13 +421,6 @@ class AppDependencyProvider extends ChangeNotifier {
     if (_occasionalThemeEnabled == value) return;
     _occasionalThemeEnabled = value;
     _preferences.setOccasionalThemeEnabled(value);
-    notifyListeners();
-  }
-
-  set occasionalEffectsEnabled(bool value) {
-    if (_occasionalEffectsEnabled == value) return;
-    _occasionalEffectsEnabled = value;
-    _preferences.setOccasionalEffectsEnabled(value);
     notifyListeners();
   }
 

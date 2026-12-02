@@ -18,7 +18,6 @@ import '../../functions/live_playback_policy.dart';
 import '../../mobile/widgets/page_kit.dart';
 import '../../models/live_tv.dart';
 import '../../models/wellness.dart';
-import '../../provider/app_dependency_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../../provider/wellness_provider.dart';
 import '../../services/daddylive_service.dart';
@@ -182,10 +181,8 @@ class _LivePlayerState extends State<LivePlayer> {
   final LiveStreamFailoverQueue _variantFailover = LiveStreamFailoverQueue();
   final ValueNotifier<_LivePlaybackFailure?> _playbackFailure =
       ValueNotifier<_LivePlaybackFailure?>(null);
-  late final AppDependencyProvider _appDependencies;
   late final SettingsProvider _settings;
   late final StreamingDndSession _streamingDnd;
-  int? _occasionalEffectsSuppressionId;
   Orientation? _lastScreenOrientation;
   bool _landscapeFullscreenRequestPending = false;
 
@@ -197,16 +194,9 @@ class _LivePlayerState extends State<LivePlayer> {
   @override
   void initState() {
     super.initState();
-    _appDependencies =
-        Provider.of<AppDependencyProvider>(context, listen: false);
     _settings = Provider.of<SettingsProvider>(context, listen: false);
     _streamingDnd =
         StreamingDndSession(_settings, television: widget.useTvControls);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _occasionalEffectsSuppressionId != null) return;
-      _occasionalEffectsSuppressionId =
-          _appDependencies.suppressOccasionalEffects();
-    });
     _sessionStartedAt = DateTime.now();
     _sessionId =
         '${_sessionStartedAt.microsecondsSinceEpoch}-${identityHashCode(this)}';
@@ -1545,15 +1535,6 @@ class _LivePlayerState extends State<LivePlayer> {
     _streamingDnd.dispose();
     _settings.removeListener(_syncAmbientGlowSetting);
     _sourceOperationGeneration++;
-    final suppressionId = _occasionalEffectsSuppressionId;
-    if (suppressionId != null) {
-      _occasionalEffectsSuppressionId = null;
-      // Do not reveal the app-level particle canvas over the outgoing player
-      // transition. Nested scopes keep replacement players suppressed.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _appDependencies.releaseOccasionalEffectsSuppression(suppressionId);
-      });
-    }
     _bannerTimer?.cancel();
     _watchdogTimer?.cancel();
     _watchdogClock.stop();

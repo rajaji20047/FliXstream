@@ -93,20 +93,6 @@ class TvSettingsScreen extends StatelessWidget {
               onActivate: () =>
                   _showOccasionalThemePicker(context, appDependencies),
             ),
-          if (occasionalCatalog.enabled &&
-              appDependencies.occasionalThemeEnabled &&
-              occasionalCatalog.effectsEnabled &&
-              occasionalCatalog.allowUserEffectsToggle)
-            _TvSettingTile(
-              key: const ValueKey<String>('seasonal-effects'),
-              label: tr('seasonal_effects'),
-              value: appDependencies.occasionalEffectsEnabled
-                  ? tr('tv_on')
-                  : tr('player_off'),
-              icon: PhosphorIcons.sparkle(),
-              onActivate: () => appDependencies.occasionalEffectsEnabled =
-                  !appDependencies.occasionalEffectsEnabled,
-            ),
           _TvSettingTile(
             key: const ValueKey<String>('color-theme'),
             label: tr('tv_color_theme'),
