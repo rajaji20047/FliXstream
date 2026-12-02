@@ -19,7 +19,7 @@ jobs:
       # pubspec uses a path dep on a sibling checkout of the custom
       # better_player fork (see README "Custom better_player Package").
       - name: Clone custom better_player
-        run: git clone https://github.com/BeamlakAschalew/flixquest-betterplayer.git ../flixquest-betterplayer
+        run: git clone https://github.com/rajaji20047/flixquest-betterplayer.git ../flixquest-betterplayer
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
