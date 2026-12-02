@@ -5,6 +5,7 @@ import 'package:flixquest/screens/wellness/widgets/insights_dashboard.dart';
 import 'package:flixquest/screens/wellness/widgets/share_recap_card.dart';
 import 'package:flixquest/screens/wellness/wellness_screen.dart';
 import 'package:flixquest/provider/wellness_provider.dart';
+import 'package:flixquest/services/wellness_sync_service.dart';
 import 'package:provider/provider.dart';
 import 'package:flixquest/translations/codegen_loader.g.dart';
 import 'package:flutter/material.dart';
@@ -415,6 +416,8 @@ class _ReportProvider extends ChangeNotifier implements WellnessProvider {
   @override
   bool get shouldOfferGuestMerge => false;
   @override
+  final WellnessSyncService syncService = _ReportSync();
+  @override
   WellnessInsights get insights => WellnessInsights.fromSessions(sessions,
       period: WellnessPeriod.forRange(range, DateTime(2026, 9, 30)));
   @override
@@ -435,3 +438,11 @@ class _ReportProvider extends ChangeNotifier implements WellnessProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _ReportSync implements WellnessSyncService {
+  @override
+  final status = ValueNotifier(WellnessSyncStatus.idle);
+  @override
+  final lastSynced = ValueNotifier<DateTime?>(null);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

@@ -23,6 +23,7 @@ import 'provider/wellness_provider.dart';
 import 'services/app_navigator.dart';
 import 'services/deep_link_dispatcher.dart';
 import 'services/home_widget_service.dart';
+import 'services/recently_watched_sync_service.dart';
 import 'services/tmdb_connectivity.dart';
 import 'mobile/app/mobile_shell.dart';
 import 'tv/platform/device_presentation.dart';
@@ -122,11 +123,15 @@ class _FlixQuestState extends State<FlixQuest>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      // Leaving the app is the last chance to hand off progress saved by the
+      // player, so push it now instead of waiting out the debounce.
+      unawaited(RecentlyWatchedSyncService.instance.flushPending());
       return;
     }
     DeepLinkDispatcher.onAppReady();
     unawaited(_checkTmdb());
     unawaited(_refreshHomeWidgets());
+    unawaited(RecentlyWatchedSyncService.instance.autoSyncIfSignedIn());
   }
 
   @override

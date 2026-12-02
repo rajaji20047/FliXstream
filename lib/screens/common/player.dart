@@ -12,6 +12,7 @@ import 'package:flixquest/models/offline_download.dart';
 import '../../models/movie_stream_metadata.dart';
 import '../../models/provider_video_source.dart';
 import '../../video_providers/names.dart';
+import '../../video_providers/plavio_hd.dart';
 import '../../video_providers/provider_loader.dart';
 import '../../video_providers/common.dart';
 import '../../functions/video_utils.dart';
@@ -42,6 +43,7 @@ import '../../services/stream_intro_service.dart';
 import '../../services/introdb_service.dart';
 import '../../services/offline_download_service.dart';
 import '../../services/playback_preference_store.dart';
+import '../../services/playback_prefs_sync_service.dart';
 import '../../services/playback_wake_lock.dart';
 import '../../services/stream_size_estimator.dart';
 import '../movie/movie_video_loader.dart';
@@ -288,6 +290,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   final Set<String> _loadingProviders =
       {}; // Track which providers are being loaded
   final Map<String, String> _providerErrors = {};
+  /// The PlavioHD stream URL currently playing, if the current source came
+  /// from the PlavioHD section of the provider switcher instead of a
+  /// scraper provider. Null for provider sources.
+  String? _currentPlavioStreamUrl;
   late final DateTime _analyticsSessionStartedAt;
   late final String _analyticsSessionId;
   late final WellnessPlaybackTracker _wellnessTracker;
@@ -323,10 +329,18 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   /// the one worth remembering — apart from its own applies.
   int? _lastAppliedQualityHeight;
 
+  /// Cross-device audio-language sync (language only; quality stays
+  /// local). Constructing it touches no Firebase: the first real cloud
+  /// call resolves it, and every call degrades to local-only on failure.
+  final PlaybackPrefsSyncService _playbackPrefsSync =
+      PlaybackPrefsSyncService.instance;
+
   /// True only while [_applySavedPlaybackPreferences] is applying a
   /// restored pick via setAudioTrack. The changedAudioTrack event fires
   /// synchronously inside that call, so the handler can tell a restore
-  /// apart from a genuine pick: a restore must not re-save the pick.
+  /// apart from a genuine pick: a restore must neither re-stamp the
+  /// pick with "now" (which would let it beat a newer pick from
+  /// another device) nor push it back to the cloud.
   bool _restoringSavedAudio = false;
   bool _isContentMenuOpen = false;
 
@@ -1682,6 +1696,15 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final movieId = widget.movieMetadata?.movieId;
     final seriesId = widget.tvMetadata?.tvId;
     if (movieId == null && seriesId == null) return;
+    // Cross-device first: a newer cloud audio pick lands in the local
+    // store before anything restores from it, so the restore below
+    // plays the newest pick from any device. The merge never throws
+    // and never touches quality, so a sync failure simply restores
+    // the local pick exactly as before.
+    await _playbackPrefsSync.syncAudioOnStart(
+      movieId: movieId,
+      seriesId: seriesId,
+    );
     if (!mounted) return;
     final pref =
         await _playbackPrefs.load(movieId: movieId, seriesId: seriesId);
@@ -1729,10 +1752,21 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     }
   }
 
-  /// A genuine audio pick, saved locally with its stamp.
+  /// A genuine audio pick: saved locally with one stamp, then pushed
+  /// to the cloud with that same stamp so the two copies order
+  /// identically. The cloud push never throws (signed out, rules not
+  /// yet published, offline all degrade to local-only), so a pick is
+  /// never lost because sync failed.
   Future<void> _saveAudioPreference(BetterPlayerAsmsAudioTrack track) async {
     final stampedAt = DateTime.now().toUtc();
     await _playbackPrefs.saveAudio(
+      movieId: widget.movieMetadata?.movieId,
+      seriesId: widget.tvMetadata?.tvId,
+      language: track.language,
+      label: track.label,
+      updatedAtUtc: stampedAt,
+    );
+    await _playbackPrefsSync.pushPick(
       movieId: widget.movieMetadata?.movieId,
       seriesId: widget.tvMetadata?.tvId,
       language: track.language,
@@ -2732,8 +2766,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   }
 
   void _showProviderSwitcher() {
-    final providers = widget.availableProviders;
-    if (providers == null || providers.isEmpty) return;
+    final providers = widget.availableProviders ?? const <VideoProvider>[];
+    // The PlavioHD section fetches live; start it before opening the sheet
+    // so the FutureBuilder below never re-fires on rebuild.
+    Future<List<PlavioStream>>? plavioFuture = _plavioStreamsFuture();
 
     showPlayerSheet<void>(
       context: context,
@@ -2747,7 +2783,9 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             snap: true,
             builder: (context, scrollController) => PlayerSheetScaffold(
               title: tr('select_provider'),
-              subtitle: '${providers.length} ${tr('video_source')}',
+              subtitle: providers.isNotEmpty
+                  ? '${providers.length} ${tr('video_source')}'
+                  : 'PlavioHD',
               actions: [
                 PlayerSheetAction(
                   icon: PhosphorIcons.x(),
@@ -2755,59 +2793,388 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
                   onPressed: () => Navigator.pop(sheetContext),
                 ),
               ],
-              child: ListView.separated(
+              child: ListView(
                 controller: scrollController,
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                itemCount: providers.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 2),
-                itemBuilder: (context, index) {
-                  final provider = providers[index];
-                  final selected = provider.codeName == _currentProviderCode;
-                  final loading = _loadingProviders.contains(provider.codeName);
-                  final error = _providerErrors[provider.codeName];
-                  final content = provider.content?.trim();
-                  return PlayerChoiceCard(
-                    kicker: selected ? tr('player_now_playing') : null,
-                    title: provider.displayName,
-                    selected: selected,
-                    subtitle: loading
-                        ? tr('loading_video_sources')
-                        : error ??
-                            (content?.isNotEmpty == true
-                                ? content
-                                : tr('video_source')),
-                    trailing: loading
-                        ? const SizedBox.square(
+                children: [
+                  for (var i = 0; i < providers.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 2),
+                    _providerChoiceCard(
+                      providers[i],
+                      sheetContext,
+                      setSheetState,
+                    ),
+                  ],
+                  // PlavioHD streams, fetched live from the Stremio addon
+                  // (hd.plavio.site). A separate section below the scraper
+                  // providers — it keeps working when the scraper API has
+                  // no providers, and it aggregates the HDHub4u and
+                  // MoviesDrive sources, whose .cs3 plugins cannot run in
+                  // this app (see PlavioHd).
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      top: 16,
+                      bottom: 8,
+                      start: 4,
+                    ),
+                    child: Text(
+                      'PlavioHD',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontFamily: 'FigtreeBold',
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  FutureBuilder<List<PlavioStream>>(
+                    future: plavioFuture,
+                    builder: (context, snapshot) {
+                      if (plavioFuture == null ||
+                          (snapshot.hasData &&
+                              (snapshot.data ?? const []).isEmpty)) {
+                        return _plavioMessageRow(
+                          context,
+                          tr('no_video'),
+                        );
+                      }
+                      if (snapshot.connectionState ==
+                          ConnectionState.waiting) {
+                        return _plavioMessageRow(
+                          context,
+                          tr('loading_video_sources'),
+                          leading: const SizedBox.square(
                             dimension: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : error == null
-                            ? null
-                            : Icon(
-                                PhosphorIcons.warningCircle(),
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                    onTap: selected || loading || _isSwitchingProvider
-                        ? null
-                        : () => _switchToProvider(
-                              provider.codeName,
-                              refreshMenu: () {
-                                if (sheetContext.mounted) setSheetState(() {});
-                              },
-                              closeMenu: () {
-                                if (sheetContext.mounted) {
-                                  Navigator.pop(sheetContext);
-                                }
-                              },
+                          ),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return _plavioMessageRow(
+                          context,
+                          tr('switch_provider_error'),
+                          leading: Icon(
+                            PhosphorIcons.warningCircle(),
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          trailing: GlassPillButton(
+                            label: tr('retry'),
+                            onPressed: () {
+                              setSheetState(() {
+                                plavioFuture = _plavioStreamsFuture();
+                              });
+                            },
+                          ),
+                        );
+                      }
+                      final streams = snapshot.data ?? const [];
+                      return Column(
+                        children: [
+                          for (var i = 0; i < streams.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 2),
+                            _plavioStreamCard(
+                              streams[i],
+                              sheetContext,
+                              setSheetState,
                             ),
-                  );
-                },
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           );
         },
       ),
     );
+  }
+
+  /// One scraper provider row in the provider switcher.
+  Widget _providerChoiceCard(
+    VideoProvider provider,
+    BuildContext sheetContext,
+    StateSetter setSheetState,
+  ) {
+    final selected = provider.codeName == _currentProviderCode;
+    final loading = _loadingProviders.contains(provider.codeName);
+    final error = _providerErrors[provider.codeName];
+    final content = provider.content?.trim();
+    return PlayerChoiceCard(
+      kicker: selected ? tr('player_now_playing') : null,
+      title: provider.displayName,
+      selected: selected,
+      subtitle: loading
+          ? tr('loading_video_sources')
+          : error ??
+              (content?.isNotEmpty == true ? content : tr('video_source')),
+      trailing: loading
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : error == null
+              ? null
+              : Icon(
+                  PhosphorIcons.warningCircle(),
+                  color: Theme.of(context).colorScheme.error,
+                ),
+      onTap: selected || loading || _isSwitchingProvider
+          ? null
+          : () => _switchToProvider(
+                provider.codeName,
+                refreshMenu: () {
+                  if (sheetContext.mounted) setSheetState(() {});
+                },
+                closeMenu: () {
+                  if (sheetContext.mounted) {
+                    Navigator.pop(sheetContext);
+                  }
+                },
+              ),
+    );
+  }
+
+  /// One PlavioHD stream row in the provider switcher. Loading and error
+  /// state are keyed by the stream URL in the shared provider maps, the
+  /// same way provider rows are keyed by code name.
+  Widget _plavioStreamCard(
+    PlavioStream stream,
+    BuildContext sheetContext,
+    StateSetter setSheetState,
+  ) {
+    final selected = stream.url == _currentPlavioStreamUrl;
+    final loading = _loadingProviders.contains(stream.url);
+    final error = _providerErrors[stream.url];
+    final detail = stream.displayTitle;
+    return PlayerChoiceCard(
+      kicker: selected ? tr('player_now_playing') : null,
+      title: stream.displayName,
+      selected: selected,
+      subtitle: loading
+          ? tr('loading_video_sources')
+          : error ?? (detail.isEmpty ? null : detail),
+      trailing: loading
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : error == null
+              ? null
+              : Icon(
+                  PhosphorIcons.warningCircle(),
+                  color: Theme.of(context).colorScheme.error,
+                ),
+      onTap: selected || loading || _isSwitchingProvider
+          ? null
+          : () => _playPlavioStream(
+                stream,
+                refreshMenu: () {
+                  if (sheetContext.mounted) setSheetState(() {});
+                },
+                closeMenu: () {
+                  if (sheetContext.mounted) {
+                    Navigator.pop(sheetContext);
+                  }
+                },
+              ),
+    );
+  }
+
+  /// A single muted line in the PlavioHD section (loading, error, empty).
+  Widget _plavioMessageRow(
+    BuildContext context,
+    String message, {
+    Widget? leading,
+    Widget? trailing,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+      child: Row(
+        children: [
+          if (leading != null) ...[leading, const SizedBox(width: 12)],
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing],
+        ],
+      ),
+    );
+  }
+
+  /// Live PlavioHD streams for the title now playing, or null when the
+  /// title has no TMDB id to address the addon with.
+  Future<List<PlavioStream>>? _plavioStreamsFuture() {
+    if (widget.mediaType == MediaType.movie) {
+      final movieId = widget.movieMetadata?.movieId;
+      if (movieId == null) return null;
+      return PlavioHd.fetchStreams(tmdbId: movieId, isMovie: true);
+    }
+    final tv = widget.tvMetadata;
+    if (tv?.tvId == null ||
+        tv?.seasonNumber == null ||
+        tv?.episodeNumber == null) {
+      return null;
+    }
+    return PlavioHd.fetchStreams(
+      tmdbId: tv!.tvId!,
+      isMovie: false,
+      seasonNumber: tv.seasonNumber,
+      episodeNumber: tv.episodeNumber,
+    );
+  }
+
+  /// Plays one stream from the PlavioHD section. Mirrors [_switchToProvider]
+  /// but the stream is already fetched: a single direct link, no provider
+  /// load, no `_loadedProviders` cache entry (the URL is per-tap — caching
+  /// it under 'plaviohd' would replay the first stream), and no sticky
+  /// provider save (PlavioHD is not in `availableProviders`, so a saved
+  /// code would not resolve on the next open). Link-expiry recovery
+  /// ([_refreshCurrentProviderSource]) also does not cover it, for the
+  /// same reason — a dead PlavioHD link shows the playback error view.
+  Future<bool> _playPlavioStream(
+    PlavioStream stream, {
+    required VoidCallback refreshMenu,
+    required VoidCallback closeMenu,
+  }) async {
+    if (_isSwitchingProvider) return false;
+    const providerCode = 'plaviohd';
+    if (_currentPlavioStreamUrl == stream.url) return false;
+
+    setState(() {
+      _isSwitchingProvider = true;
+      _loadingProviders.add(stream.url);
+      _providerErrors.remove(stream.url);
+    });
+    refreshMenu();
+
+    final position =
+        _betterPlayerController.videoPlayerController?.value.position ??
+            Duration.zero;
+    final wasPlaying =
+        _betterPlayerController.videoPlayerController?.value.isPlaying == true;
+    final previousDataSource = _betterPlayerController.betterPlayerDataSource;
+    var replacementStarted = false;
+    var switched = false;
+    try {
+      await _betterPlayerController.pause();
+      final result = ProviderLoadResult(
+        videoLinks: [
+          RegularVideoLinks(
+            url: stream.url,
+            quality: stream.quality,
+            server: stream.source,
+            isM3U8: stream.url.toLowerCase().contains('.m3u8'),
+            isDash: stream.url.toLowerCase().contains('.mpd'),
+            headers: stream.headers,
+          ),
+        ],
+        success: true,
+      );
+      final source = ProviderVideoSource(
+        providerCode: providerCode,
+        providerName: 'PlavioHD',
+        videoSources: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoLinksToMap(result.videoLinks!),
+        ),
+        videoFormats: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoFormatsToMap(result.videoLinks!),
+        ),
+        videoHeaders: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoHeadersToMap(result.videoLinks!),
+        ),
+        videoSizeTokens: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoSizeTokensToMap(result.videoLinks!),
+        ),
+        subtitles: const [],
+        rawVideoLinks: result.videoLinks!,
+      );
+
+      if (!mounted) return false;
+      replacementStarted = true;
+      _preRollActive = false;
+      await _betterPlayerController.setupDataSource(
+        _buildDataSource(
+          sources: source.videoSources,
+          subtitles: source.subtitles,
+          videoFormats: source.videoFormats,
+          videoHeaders: source.videoHeaders,
+        ),
+        initialPosition: position,
+      );
+      _applyPreferredAdaptiveQuality();
+      unawaited(_applySavedPlaybackPreferences());
+      if (!wasPlaying) await _betterPlayerController.pause();
+      unawaited(_loadIntroDbTimings());
+
+      if (!mounted) return false;
+      setState(() {
+        _currentProviderCode = providerCode;
+        _currentPlavioStreamUrl = stream.url;
+        _activeSources = Map.of(source.videoSources);
+        _activeSubtitles = List.of(source.subtitles);
+        _activeVideoFormats = Map.of(source.videoFormats);
+        _activeVideoHeaders = Map.of(source.videoHeaders);
+        _activeVideoSizeTokens = Map.of(source.videoSizeTokens);
+        final switchedDuration = _betterPlayerController
+            .videoPlayerController?.value.duration?.inSeconds;
+        if (switchedDuration != null) duration = switchedDuration;
+      });
+      switched = true;
+    } catch (error) {
+      debugPrint('[Player] PlavioHD stream failed: $error');
+      if (!mounted) return false;
+      if (replacementStarted && previousDataSource != null) {
+        try {
+          await _betterPlayerController.setupDataSource(
+            previousDataSource,
+            initialPosition: position,
+          );
+          if (!wasPlaying) await _betterPlayerController.pause();
+        } catch (restoreError) {
+          debugPrint(
+            'Unable to restore provider after PlavioHD: $restoreError',
+          );
+        }
+      } else if (wasPlaying) {
+        try {
+          await _betterPlayerController.play();
+        } catch (playError) {
+          debugPrint(
+            'Unable to resume playback after PlavioHD: $playError',
+          );
+        }
+      }
+      // Provider errors are intentionally kept in debug logs only. Scraper
+      // and platform exceptions can contain URLs, native class names, and
+      // complete stack traces that should never be rendered in either
+      // player UI.
+      setState(
+        () => _providerErrors[stream.url] = tr('switch_provider_error'),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSwitchingProvider = false;
+          _loadingProviders.remove(stream.url);
+        });
+        if (switched) {
+          closeMenu();
+        } else {
+          if (widget.useTvControls) {
+            _tvControlsController.show(restorePreviousFocus: true);
+          }
+          refreshMenu();
+        }
+      }
+    }
+    return switched;
   }
 
   /// The player's last automatic recovery step: provider links expire, so
@@ -2950,6 +3317,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       if (!mounted) return false;
       setState(() {
         _currentProviderCode = providerCode;
+        _currentPlavioStreamUrl = null;
         _activeSources = Map.of(nextSource.videoSources);
         _activeSubtitles = List.of(nextSource.subtitles);
         _activeVideoFormats = Map.of(nextSource.videoFormats);

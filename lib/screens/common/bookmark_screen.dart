@@ -1,10 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../../catalog/home_feed_controller.dart';
 import '../../catalog/media_item.dart';
+import '../../constants/app_constants.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../mobile/my_list.dart';
@@ -12,7 +14,10 @@ import '../../mobile/widgets/page_kit.dart';
 import '../../mobile/widgets/poster_grid.dart';
 import '../../mobile/widgets/skeletons.dart';
 import '../../provider/bookmark_provider.dart';
+import '../../services/bookmark_sync_service.dart';
+import '../../services/globle_method.dart';
 import '../../widgets/liquid_glass.dart';
+import '/screens/common/sync_screen.dart';
 
 class BookmarkScreen extends StatefulWidget {
   const BookmarkScreen({this.embedded = false, super.key});
@@ -24,7 +29,29 @@ class BookmarkScreen extends StatefulWidget {
 }
 
 class _BookmarkScreenState extends State<BookmarkScreen> {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  User? user;
   int _selectedKind = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    getData();
+    _triggerAutoSync();
+  }
+
+  void _triggerAutoSync() async {
+    if (BookmarkSyncService.instance.canSync) {
+      await BookmarkSyncService.instance.autoSyncIfSignedIn();
+      if (mounted) {
+        context.read<BookmarkProvider>().fetchBookmarks();
+      }
+    }
+  }
+
+  void getData() async {
+    user = _auth.currentUser;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,10 +64,10 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
       body: SafeArea(
         bottom: false,
         // Beta110 item 5: the header floats over the scrolling grid,
-        // transparent like Home's — the back circle and the "Bookmarks"
-        // title pill float, and the grid runs under them. The content
-        // starts below the floating block (8 + 48), keeping its 12 dp
-        // gap under the header.
+        // transparent like Home's — the back circle, the "Bookmarks"
+        // title pill and the sync circle float, and the grid runs under
+        // them. The content starts below the floating block (8 + 48),
+        // keeping its 12 dp gap under the header.
         child: Stack(
           children: <Widget>[
             Positioned.fill(
@@ -94,8 +121,10 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
               top: AppSpace.sm,
               left: gutter,
               right: gutter,
-              // Header model: back circle / "Bookmarks" title pill, each
-              // its own pill. The circles are 40 dp (was 48).
+              // Header model: back circle / "Bookmarks" title pill / sync
+              // circle, each its own pill. The circles are 40 dp (was 48)
+              // and the sync circle is a true circle, so there is clear
+              // breathing room down to the toggle below.
               child: GlassHeaderRow(
                 glass: true,
                 blur: false,
@@ -103,12 +132,42 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
                 leading: widget.embedded || !Navigator.of(context).canPop()
                     ? const SizedBox.square(dimension: 48)
                     : const GlassBackButton(size: 40, blur: false),
+                trailing: GlassRoundButton(
+                  glass: true,
+                  tooltip: tr('sync'),
+                  icon: PhosphorIcons.arrowsClockwise(),
+                  size: 40,
+                  onPressed: _syncBookmarks,
+                ),
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  void _syncBookmarks() {
+    if (user == null || user!.isAnonymous) {
+      GlobalMethods.showCustomScaffoldMessage(
+        SnackBar(
+          content: Text(
+            tr('bookmark_feature_notice'),
+            style: kTextVerySmallBodyStyle,
+            maxLines: 6,
+          ),
+        ),
+        context,
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SyncScreen()),
+    ).then((_) {
+      if (!mounted) return;
+      context.read<BookmarkProvider>().fetchBookmarks();
+    });
   }
 }
 

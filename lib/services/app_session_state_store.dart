@@ -37,6 +37,7 @@ class AppSessionStateStore {
     'live',
     'library',
     'wellness',
+    'profile',
     'settings',
   };
 

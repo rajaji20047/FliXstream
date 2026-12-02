@@ -4,6 +4,7 @@ import 'package:flixquest/flixquest_main.dart';
 import '../models/translation.dart';
 import '../provider/app_dependency_provider.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_downloader/flutter_downloader.dart';
 // import 'package:media_kit/media_kit.dart';
 import 'constants/app_constants.dart';
@@ -17,6 +18,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'provider/settings_provider.dart';
 import 'widgets/animated_splash.dart';
 import 'provider/wellness_provider.dart';
+import 'services/bookmark_sync_service.dart';
+import 'services/named_lists_sync_service.dart';
+import 'services/recently_watched_sync_service.dart';
 import 'services/media_link_navigation_service.dart';
 import 'services/device_presentation_service.dart';
 import 'services/home_widget_navigation_service.dart';
@@ -36,6 +40,30 @@ BookmarkProvider bookmarkProvider = BookmarkProvider();
 NamedListsProvider namedListsProvider = NamedListsProvider();
 AppDependencyProvider appDependencyProvider = AppDependencyProvider();
 // WellnessProvider is created lazily to avoid top-level provider access.
+bool _firebaseReady = false;
+Future<void> _initFirebase() async {
+  try {
+    // Timeout after 5 seconds — if Firebase hangs (no network/play services),
+    // don't block app startup.
+    await Firebase.initializeApp().timeout(const Duration(seconds: 5));
+    _firebaseReady = true;
+  } catch (e) {
+    // Try with dummy options so FirebaseAuth.instance etc. don't throw
+    // during widget creation. The app won't use Firebase features.
+    try {
+      await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: 'dummy',
+          appId: 'dummy',
+          messagingSenderId: 'dummy',
+          projectId: 'dummy',
+        ),
+      ).timeout(const Duration(seconds: 5));
+    } catch (e2) {
+    }
+  }
+}
+
 Future<DevicePresentation> appInitialize({
   DevicePresentationDetector? devicePresentationDetector,
 }) async {
@@ -45,6 +73,11 @@ Future<DevicePresentation> appInitialize({
   // Individual surfaces remain responsible for applying SafeArea padding to
   // interactive content.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  // Firebase-dependent services and providers must not be accessed until the
+  // default app has finished initializing. Wrapped so the app still launches
+  // if Firebase config is missing/invalid (e.g. custom builds).
+  await _initFirebase();
 
   // Detect the presentation via the native channel (UiModeManager /
   // Leanback feature). Guarded with a short timeout so a slow or missing
@@ -151,6 +184,20 @@ Future<DevicePresentation> appInitialize({
   await appDependencyProvider.getAmbientMode();
   await appDependencyProvider.getFQUrl();
   await appDependencyProvider.getTmdbProxy();
+
+  // Sync services require Firebase. Skip if not available.
+  if (_firebaseReady) {
+    try {
+      await BookmarkSyncService.instance.init().timeout(const Duration(seconds: 10));
+    } catch (_) {}
+    try {
+      await RecentlyWatchedSyncService.instance.init().timeout(const Duration(seconds: 10));
+    } catch (_) {}
+    try {
+      await NamedListsSyncService.instance.init().timeout(const Duration(seconds: 10));
+    } catch (_) {}
+  } else {
+  }
 
   return devicePresentation;
 }

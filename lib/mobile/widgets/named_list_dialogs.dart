@@ -1,7 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../catalog/media_item.dart';
 import '../../design/app_palette.dart';
@@ -9,6 +12,8 @@ import '../../design/app_tokens.dart';
 import '../../models/named_list.dart';
 import '../../provider/named_lists_provider.dart';
 import '../../services/imdb_list_import.dart';
+import '../../services/media_link.dart';
+import '../../services/shared_list_service.dart';
 import '../../services/tmdb_list_import.dart';
 import '../../widgets/liquid_glass.dart';
 import '../screens/imdb_import_screen.dart';
@@ -465,4 +470,204 @@ Future<void> showAddToListSheet(BuildContext context, MediaItem item) {
       );
     },
   );
+}
+
+/// The share sheet for one named list: a public/private toggle, the
+/// link, and copy/share actions.
+///
+/// Public means a snapshot of the list lives in the public collection
+/// for anyone with the link: they see its name, its titles and the
+/// owner's name, and can save a copy. Only the owner can change it.
+/// Private means no snapshot exists and the link opens nothing.
+///
+/// The toggle reads this device's flag first, then the cloud copy when
+/// signed in, so a toggle made on another device is not contradicted
+/// by stale state here.
+Future<void> showListShareSheet(BuildContext context, NamedList list) {
+  return showModalBottomSheet<void>(
+    context: context,
+    // Transparent: the glass skin below blurs the page through.
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) =>
+        LiquidGlassSheet(child: _ListShareSheet(list: list)),
+  );
+}
+
+class _ListShareSheet extends StatefulWidget {
+  const _ListShareSheet({required this.list});
+
+  final NamedList list;
+
+  @override
+  State<_ListShareSheet> createState() => _ListShareSheetState();
+}
+
+class _ListShareSheetState extends State<_ListShareSheet> {
+  bool _isPublic = false;
+  bool _busy = false;
+  bool _checking = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolvePublic();
+  }
+
+  Future<void> _resolvePublic() async {
+    var isPublic = false;
+    try {
+      isPublic = await SharedListService.instance.isPublic(widget.list.id);
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && !user.isAnonymous) {
+        isPublic = await SharedListService.instance
+            .isSharedOnCloud(widget.list.id, user.uid);
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isPublic = isPublic;
+        _checking = false;
+      });
+    }
+  }
+
+  String get _url => MediaLink.sharedListUrl(widget.list.id).toString();
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _toggle(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (value) {
+        final published = await SharedListService.instance.publish(widget.list);
+        if (!published) {
+          _snack(tr('playlist_share_sign_in'));
+          return;
+        }
+        setState(() => _isPublic = true);
+      } else {
+        final unpublished =
+            await SharedListService.instance.unpublish(widget.list.id);
+        if (!unpublished) {
+          _snack(tr('share_list_failed'));
+          return;
+        }
+        setState(() => _isPublic = false);
+      }
+    } catch (_) {
+      _snack(tr('share_list_failed'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const SizedBox(height: AppSpace.md),
+          Center(
+            child: Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: palette.mutedText,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.gutter(context),
+              AppSpace.lg,
+              AppSpace.gutter(context),
+              AppSpace.sm,
+            ),
+            child: Text(
+              tr('share_list'),
+              style: AppType.sectionHeader.copyWith(
+                fontFamily: AppType.bold,
+                color: palette.foreground,
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter(context)),
+            child: Text(
+              tr('share_list_explanation'),
+              style: AppType.body.copyWith(color: palette.mutedText),
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          SwitchListTile(
+            title: Text(
+              tr('share_list_public'),
+              style: AppType.body.copyWith(color: palette.foreground),
+            ),
+            value: _isPublic,
+            onChanged: _checking || _busy ? null : _toggle,
+            activeThumbColor: palette.focusFill,
+          ),
+          if (_isPublic) ...<Widget>[
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpace.gutter(context),
+                AppSpace.sm,
+                AppSpace.gutter(context),
+                AppSpace.sm,
+              ),
+              child: SelectableText(
+                _url,
+                style: AppType.body.copyWith(color: palette.foreground),
+              ),
+            ),
+            ListTile(
+              leading: Icon(
+                PhosphorIcons.copy(),
+                color: palette.foreground,
+              ),
+              title: Text(
+                tr('copy_link'),
+                style: AppType.body.copyWith(color: palette.foreground),
+              ),
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: _url));
+                _snack(tr('link_copied'));
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                PhosphorIcons.shareNetwork(),
+                color: palette.foreground,
+              ),
+              title: Text(
+                tr('share'),
+                style: AppType.body.copyWith(color: palette.foreground),
+              ),
+              onTap: () => Share.share(
+                tr(
+                  'share_list_message',
+                  namedArgs: <String, String>{
+                    'name': widget.list.name,
+                    'url': _url,
+                  },
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpace.md),
+        ],
+      ),
+    );
+  }
 }

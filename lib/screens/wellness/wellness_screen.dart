@@ -27,6 +27,7 @@ import '../../models/wellness_recap.dart';
 import '../../models/wellness_recap_story.dart';
 import '../../models/wellness_time_series.dart';
 import '../../provider/wellness_provider.dart';
+import '../../services/wellness_sync_service.dart';
 import '../../ui_components/app_ui_components.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/wellness_charts.dart';
@@ -1147,7 +1148,20 @@ class _InsightsToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final statusLabel = tr('on_this_device');
+    final status = provider.syncService.status.value;
+    final syncing = status == WellnessSyncStatus.syncing;
+    final statusLabel = !provider.canSync
+        ? tr('on_this_device')
+        : syncing
+            ? tr('ins_syncing')
+            : status == WellnessSyncStatus.error
+                ? tr('ins_sync_paused')
+                : provider.syncService.lastSynced.value == null
+                    ? tr('ins_ready_sync')
+                    : tr('ins_synced', namedArgs: {
+                        'time': _relativeTime(
+                            provider.syncService.lastSynced.value!),
+                      });
     // The cloud-sync tile is a circle, like the "Private by design" lock.
     return GlassCard(
       borderRadius: BorderRadius.circular(10),
@@ -1185,12 +1199,22 @@ class _InsightsToolbar extends StatelessWidget {
                     Text(
                       statusLabel,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
+                            color: status == WellnessSyncStatus.error
+                                ? colors.error
+                                : colors.onSurfaceVariant,
                           ),
                     ),
                   ],
                 ),
               ),
+              if (provider.canSync)
+                PillButton(
+                  glass: true,
+                  busy: syncing,
+                  onPressed: provider.syncNow,
+                  icon: PhosphorIcons.arrowsClockwise(),
+                  label: tr('sync'),
+                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -3784,6 +3808,18 @@ String _trackingSince(List<WellnessViewingSession> sessions) {
       oldest.startedAtUtc.add(Duration(minutes: oldest.timezoneOffsetMinutes));
   return tr('ins_tracking_since',
       namedArgs: {'date': DateFormat.yMMMd().format(local)});
+}
+
+String _relativeTime(DateTime value) {
+  final difference = DateTime.now().difference(value);
+  if (difference.inMinutes < 1) return tr('just_now');
+  if (difference.inHours < 1) {
+    return tr('n_minutes_ago', namedArgs: {'n': '${difference.inMinutes}'});
+  }
+  if (difference.inDays < 1) {
+    return tr('n_hours_ago', namedArgs: {'n': '${difference.inHours}'});
+  }
+  return DateFormat.MMMd().format(value);
 }
 
 String _unitName(String unit) => switch (unit) {

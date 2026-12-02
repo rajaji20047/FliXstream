@@ -29,6 +29,7 @@ import '../screens/tv_new_and_hot_screen.dart';
 import '../screens/tv_library_screen.dart';
 import '../screens/tv_live_screen.dart';
 import '../screens/tv_media_details_screen.dart';
+import '../screens/tv_profile_screen.dart';
 import '../screens/tv_search_screen.dart';
 import '../screens/tv_settings_screen.dart';
 import '../screens/tv_wellness_screen.dart';
@@ -101,6 +102,11 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
             label: tr('tv_insights'),
             icon: PhosphorIcons.chartDonut(),
             selectedIcon: PhosphorIcons.chartDonut(PhosphorIconsStyle.fill)),
+        TvNavigationDestination(
+            id: 'profile',
+            label: tr('profile'),
+            icon: PhosphorIcons.user(),
+            selectedIcon: PhosphorIcons.user(PhosphorIconsStyle.fill)),
         TvNavigationDestination(
             id: 'settings',
             label: tr('settings'),
@@ -470,6 +476,10 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
           focusController: focusController,
         ),
       'wellness' => TvWellnessScreen(
+          metrics: metrics,
+          focusController: focusController,
+        ),
+      'profile' => TvProfileScreen(
           metrics: metrics,
           focusController: focusController,
         ),
