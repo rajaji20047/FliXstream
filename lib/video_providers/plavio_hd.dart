@@ -23,7 +23,9 @@ class PlavioStream {
     this.headers,
   });
 
-  /// Direct stream URL (served through the addon's `/extract/` proxy).
+  /// Direct file URL. The addon's `/extract/` proxy URL is unwrapped to
+  /// the file it redirects to (see [PlavioHd._directFileUrl]) so the
+  /// player can seek with `Range` requests; non-proxy URLs are unchanged.
   final String url;
 
   /// Addon display name, e.g. "The Shawshank Redemption 1994 MoviesHunt
@@ -111,7 +113,7 @@ abstract final class PlavioHd {
       final title = raw['title'];
       streams.add(
         PlavioStream(
-          url: url,
+          url: _directFileUrl(url),
           name: name is String && name.isNotEmpty ? name : url,
           title: title is String ? title : '',
           headers: _requestHeaders(raw['behaviorHints']),
@@ -119,6 +121,35 @@ abstract final class PlavioHd {
       );
     }
     return streams;
+  }
+
+  /// Unwraps the addon's `/extract/` proxy URL to the direct file URL it
+  /// redirects to (the `url=` query parameter, percent-decoded).
+  ///
+  /// The proxy answers a seek with a 302 to the file, and the player's
+  /// HTTP stack does not deliver the seek's `Range` request intact across
+  /// that redirect — so a progressive file served through the proxy can
+  /// play but never seek, even though the file itself is seekable (its
+  /// origin answers HTTP 206 to `Range`, and it carries a duration and a
+  /// Cues index). A native player does not need the addon's CORS proxy, so
+  /// the stream is stored unwrapped; the per-stream headers are still
+  /// sent as-is. Any URL that is not an `/extract/` proxy URL, or whose
+  /// `url=` value is not a usable http(s) URL, is returned unchanged.
+  static String _directFileUrl(String url) {
+    try {
+      final uri = Uri.parse(url);
+      if (!uri.path.contains('/extract/')) return url;
+      final direct = uri.queryParameters['url'];
+      if (direct == null || direct.isEmpty) return url;
+      final directUri = Uri.tryParse(direct);
+      if (directUri == null ||
+          !(directUri.isScheme('http') || directUri.isScheme('https'))) {
+        return url;
+      }
+      return direct;
+    } catch (_) {
+      return url;
+    }
   }
 
   /// `behaviorHints.proxyHeaders.request` — the headers Stremio sends when
