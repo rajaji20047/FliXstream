@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// The app's colours as roles, taken from the theme so Dark, AMOLED and Light
-/// (and the seasonal and ambient themes that replace the page colour) come out
+/// (and the ambient theme that replaces the page colour) come out
 /// right on the phone and the TV alike.
 ///
 /// Every colour is a role, not a shade: in Light the text is dark, and the

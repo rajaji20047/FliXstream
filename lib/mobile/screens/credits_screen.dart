@@ -83,6 +83,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
               right: AppSpace.gutter(context),
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: tr('cast_and_crew'),
                 subtitle: switch ((widget.kicker, widget.title)) {
                   (final String kicker, final String title) =>
@@ -129,6 +130,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
                 padding: EdgeInsets.fromLTRB(gutter, AppSpace.xs, gutter, 0),
                 sliver: SliverToBoxAdapter(
                   child: SegmentSwitch<_Group>(
+                    blur: false,
                     segments: <Segment<_Group>>[
                       for (final entry in groups.entries)
                         Segment(entry.key, entry.value),

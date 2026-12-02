@@ -73,25 +73,33 @@ class LiquidGlass extends StatelessWidget {
   static const double lightBlurSigma = 3;
 
   /// The home-screen blur (beta104): the home screen keeps a light
-  /// blur at sigma 6 — a touch down from the 7–8 it was (Aadil, Nov 26:
+  /// blur at sigma 4 — a touch down from the 7–8 it was (Aadil, Nov 26:
   /// "bring it a little further down") — while the rest of the app
   /// drops to [lightBlurSigma]. Home surfaces (hero header, section
   /// "See all" pills) pass this as [maxSigma]. The bottom nav pill
   /// used to; since beta106 it is solid, no blur at all.
-  static const double homeBlurSigma = 6;
+  /// Dec 2: cut 6 → 4 — blur cost scales roughly with sigma squared,
+  /// so sigma 4 is about half the GPU cost of 6 and still visibly
+  /// frosts over artwork (sigma 3 is the light standard the file
+  /// itself calls "still frosted").
+  static const double homeBlurSigma = 4;
 
-  /// The pill blur (beta115, reduced in beta121): the Android 17
-  /// frosted-glass strength — "not too heavy, but a bit heavy" (Aadil,
-  /// Nov 27). Every pill in the app blurs at this sigma when the glass
-  /// toggle is on: the background behind the pill is clearly blurred but
-  /// still readable, the way the frosted Search pill, dock and recents
-  /// pills look on his Android 17 home screen. Beta121 cut it 12 → 8:
-  /// sigma 12 was too laggy on his phone ("too laggy" with blur on,
-  /// "smooth like butter" with it off, Nov 27) — weaker, not gone.
+  /// The pill blur (beta115, reduced in beta121, reduced again Dec 2):
+  /// the Android 17 frosted-glass strength — "not too heavy, but a bit
+  /// heavy" (Aadil, Nov 27). Every pill in the app blurs at this sigma
+  /// when the glass toggle is on: the background behind the pill is
+  /// clearly blurred but still readable, the way the frosted Search
+  /// pill, dock and recents pills look on his Android 17 home screen.
+  /// Beta121 cut it 12 → 8: sigma 12 was too laggy on his phone ("too
+  /// laggy" with blur on, "smooth like butter" with it off, Nov 27) —
+  /// weaker, not gone. Dec 2 cuts it 8 → 4: the lag is the same
+  /// mechanism, not a new one — blur cost scales roughly with sigma
+  /// squared, so sigma 4 is roughly 4x cheaper per pill than 8 and
+  /// still visibly frosts (sigma 3 is the existing light standard).
   /// Stronger than the old 3–6 split — the old split is superseded for
   /// pills. Pill widgets pass this as [maxSigma]; the player keeps zero
   /// blur (beta115 item 3 — nothing in the player opts into this).
-  static const double pillBlurSigma = 8;
+  static const double pillBlurSigma = 4;
 
   /// The pill shape; pass [BorderRadius.circular] for sheets and cards.
   final BorderRadiusGeometry? borderRadius;
@@ -255,7 +263,7 @@ class LiquidGlass extends StatelessWidget {
     final tint = this.tint;
     // The blur ceiling: anything above [maxSigma] is clamped, so the
     // explicit 12s still passed around the app render at the standard
-    // for their surface (3 elsewhere, 8 on the home screen).
+    // for their surface (3 elsewhere, 4 on the home screen).
     final sigma = blurSigma.clamp(0.0, maxSigma);
     final panel = Container(
       padding: padding,
@@ -609,6 +617,7 @@ class GlassRoundButton extends StatelessWidget {
     this.iconSize = 20,
     this.iconColor,
     this.glass = false,
+    this.blur = true,
     super.key,
   });
 
@@ -623,6 +632,14 @@ class GlassRoundButton extends StatelessWidget {
   /// is the flat M3 tonal circle. The ad overlay over video keeps
   /// false — the player stays zero-blur.
   final bool glass;
+
+  /// Dec 2: false renders the translucent fill without a
+  /// [BackdropFilter] — for circles floating over scrolling content
+  /// (header back/refresh circles, episode/download rows), where a
+  /// live blur would re-sample the backdrop on every scroll frame.
+  /// True (the default) keeps the frosted circle, so existing tests
+  /// and static surfaces are unchanged.
+  final bool blur;
 
   @override
   Widget build(BuildContext context) {
@@ -662,6 +679,7 @@ class GlassRoundButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             blurSigma: LiquidGlass.pillBlurSigma,
             glass: glass,
+            blur: blur,
             maxSigma: LiquidGlass.pillBlurSigma,
             child: Material(
               color: Colors.transparent,
@@ -699,10 +717,15 @@ class GlassRoundButton extends StatelessWidget {
 /// [size] is the circle's diameter (48 by default; beta89 shrinks the
 /// menu-screen header circles to 40).
 class GlassBackButton extends StatelessWidget {
-  const GlassBackButton({this.onPressed, this.size = 48, super.key});
+  const GlassBackButton({this.onPressed, this.size = 48, this.blur = true, super.key});
 
   final VoidCallback? onPressed;
   final double size;
+
+  /// Dec 2: false renders the translucent fill without a
+  /// [BackdropFilter] — for back circles in headers floating over
+  /// scrolling content. True (the default) keeps the frosted circle.
+  final bool blur;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -712,6 +735,7 @@ class GlassBackButton extends StatelessWidget {
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           // Beta115: the header back circle is a frosted pill.
           glass: true,
+          blur: blur,
           onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
         ),
       );
@@ -773,6 +797,7 @@ class GlassHeaderRow extends StatelessWidget {
     this.hugTitle = false,
     this.titleStyle,
     this.glass = false,
+    this.blur = true,
     super.key,
   });
 
@@ -810,6 +835,17 @@ class GlassHeaderRow extends StatelessWidget {
   /// header passes true.
   final bool glass;
 
+  /// Dec 2: false renders the translucent fill without a
+  /// [BackdropFilter] — for headers floating over scrolling content,
+  /// where a live blur would re-sample the backdrop on every scroll
+  /// frame. Every current header floats over a scrolling page, so
+  /// every call site passes false; true (the default) keeps the
+  /// frosted title pill and back circle, so existing tests and any
+  /// future header over still artwork are unchanged. A caller-passed
+  /// [leading]/[trailing] is the caller's own widget — it needs its
+  /// own blur:false; only the default back circle follows this flag.
+  final bool blur;
+
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
@@ -824,6 +860,7 @@ class GlassHeaderRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         blurSigma: LiquidGlass.pillBlurSigma,
         glass: glass,
+        blur: blur,
         maxSigma: LiquidGlass.pillBlurSigma,
         child: Center(
           child: Padding(
@@ -879,7 +916,7 @@ class GlassHeaderRow extends StatelessWidget {
     );
     return Row(
       children: <Widget>[
-        leading ?? GlassBackButton(size: buttonSize),
+        leading ?? GlassBackButton(size: buttonSize, blur: blur),
         const SizedBox(width: 10),
         Expanded(
           child: hugTitle

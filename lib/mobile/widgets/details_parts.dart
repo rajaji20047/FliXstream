@@ -164,6 +164,7 @@ class GenrePill extends StatelessWidget {
             child: SizedBox(
               height: height,
               child: GlassChip(
+                blur: false,
                 child: Material(
                   color: Colors.transparent,
                   borderRadius: radius,
@@ -249,6 +250,7 @@ class DetailsCircleAction extends StatelessWidget {
               // Beta115: the round button is a frosted pill at the
               // pill standard.
               glass: true,
+              blur: false,
               maxSigma: LiquidGlass.pillBlurSigma,
               // Beta96: an active button is a soft tint capsule — the
               // border stays the faint neutral hairline, never a

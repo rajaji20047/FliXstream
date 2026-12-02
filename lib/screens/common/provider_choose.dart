@@ -200,9 +200,11 @@ class _ProviderChooseScreenState extends State<ProviderChooseScreen> {
               right: gutter,
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: tr('provider_precedence'),
                 trailing: GlassRoundButton(
                   glass: true,
+                  blur: false,
                   icon: PhosphorIcons.arrowsClockwise(),
                   size: 40,
                   tooltip: tr('refresh'),

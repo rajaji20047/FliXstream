@@ -253,6 +253,7 @@ class _NewAndHotScreenState extends State<NewAndHotScreen> {
                       gutter, AppSpace.sm, gutter, 0),
                   child: GlassHeaderRow(
                     glass: true,
+                    blur: false,
                     title: tr('new_and_hot'),
                     titleHeight: 48,
                     titleFontSize: 20,
@@ -261,7 +262,7 @@ class _NewAndHotScreenState extends State<NewAndHotScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpace.md),
-                FilterChips(chips: <FilterChipSpec>[
+                FilterChips(blur: false, chips: <FilterChipSpec>[
                   for (final segment in HotSegment.values)
                     FilterChipSpec(
                       label: labels[segment]!,
@@ -491,6 +492,7 @@ class _WatchingCard extends StatelessWidget {
                     icon: PhosphorIcons.play(PhosphorIconsStyle.fill),
                     primary: true,
                     glass: true,
+                    blur: false,
                     busy: busy,
                     onPressed: start,
                   ),
@@ -623,6 +625,7 @@ class _MyListButton extends StatelessWidget {
           ? PhosphorIcons.check(PhosphorIconsStyle.fill)
           : PhosphorIcons.plus(),
       glass: true,
+      blur: false,
       onPressed: context.read<BookmarkProvider?>() == null
           ? null
           : () => MyList.toggle(context, item),

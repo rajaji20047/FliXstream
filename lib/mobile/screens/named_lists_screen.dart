@@ -74,12 +74,14 @@ class NamedListsScreen extends StatelessWidget {
               right: AppSpace.gutter(context),
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: tr('my_lists'),
                 leading: Navigator.of(context).canPop()
-                    ? const GlassBackButton(size: 40)
+                    ? const GlassBackButton(size: 40, blur: false)
                     : const SizedBox.square(dimension: 48),
                 trailing: GlassRoundButton(
                   glass: true,
+                  blur: false,
                   icon: PhosphorIcons.plus(),
                   size: 40,
                   onPressed: () => showNamedListPlusSheet(

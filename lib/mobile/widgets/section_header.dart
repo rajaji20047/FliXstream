@@ -64,14 +64,19 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
           // Beta90 items 15/18: "See all" is a glass pill, not bare text.
-          // Beta115: the pill blurs at the pill standard (12 — the
-          // Android 17 frosted strength), replacing the home
-          // standard (6) every pill used to share.
+          // Beta115: the pill blurs at the pill standard (4 since Dec 2
+          // — 12 at beta115, 8 since beta121), replacing the home
+          // standard every pill used to share.
+          // Dec 2: no live blur — the pill sits in a section header in
+          // scrolling content, so the filter would re-sample the
+          // backdrop on every scroll frame. The translucent fill +
+          // hairline keep the frosted look.
           if (onSeeAll != null)
             LiquidGlass(
               borderRadius: BorderRadius.circular(999),
               blurSigma: 12,
               glass: true,
+              blur: false,
               maxSigma: LiquidGlass.pillBlurSigma,
               child: Material(
                 color: Colors.transparent,

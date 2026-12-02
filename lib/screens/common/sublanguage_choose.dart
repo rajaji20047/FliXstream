@@ -88,6 +88,7 @@ class SubLangChoose extends StatelessWidget {
               right: gutter,
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: tr('choose_subtitle_language'),
               ),
             ),

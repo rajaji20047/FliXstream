@@ -1,4 +1,3 @@
-import 'package:flixquest/models/occasional_theme.dart';
 import 'package:flixquest/constants/app_constants.dart';
 import 'package:flixquest/provider/app_dependency_provider.dart';
 import 'package:flixquest/services/ambient_theme_service.dart';
@@ -38,8 +37,7 @@ void main() {
     restored.dispose();
   });
 
-  test('nested ambient scopes restore their parent and seasonal theme wins',
-      () {
+  test('nested ambient scopes restore their parent', () {
     final provider = AppDependencyProvider()..ambientModeEnabled = true;
     final movie = provider.pushAmbientScope();
     provider.updateAmbientScope(movie, Colors.red);
@@ -52,14 +50,6 @@ void main() {
     provider.popAmbientScope(episode);
     expect(provider.activeAmbientColor, Colors.red);
 
-    provider.occasionalThemeCatalog = OccasionalThemeCatalog.fromJsonString('''
-      {"enabled": true, "themes": [{"id": "christmas", "enabled": true}]}
-    ''');
-    expect(provider.activeOccasionalTheme, isNotNull);
-    expect(provider.activeAmbientColor, isNull);
-
-    provider.occasionalThemeEnabled = false;
-    expect(provider.activeAmbientColor, Colors.red);
     provider.popAmbientScope(movie);
     expect(provider.activeAmbientColor, isNull);
     provider.dispose();

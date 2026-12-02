@@ -24,12 +24,10 @@ import '../../services/tmdb_list_import.dart';
 import '../../screens/common/about.dart';
 import '../../screens/common/bookmark_screen.dart';
 import '../../screens/common/downloads_screen.dart';
-import '../../screens/common/server_status_screen.dart';
 import '../widgets/named_list_dialogs.dart';
 import 'named_list_detail_screen.dart';
 import 'named_lists_screen.dart';
 import '../../screens/common/settings.dart' as app_settings;
-import '../../screens/common/update_screen.dart';
 import '../../screens/wellness/wellness_screen.dart';
 import '../widgets/list_cards.dart';
 import '../widgets/media_rows.dart';
@@ -214,11 +212,6 @@ class _MyFlixQuestScreenState extends State<MyFlixQuestScreen> {
                         label: tr('settings'),
                         onTap: () => _push(const app_settings.Settings()),
                       ),
-                      ListRow(
-                        icon: PhosphorIcons.database(),
-                        label: tr('check_server'),
-                        onTap: () => _push(const ServerStatusScreen()),
-                      ),
                     ],
                   ),
                 ),
@@ -228,11 +221,6 @@ class _MyFlixQuestScreenState extends State<MyFlixQuestScreen> {
                       EdgeInsets.symmetric(horizontal: AppSpace.gutter(context)),
                   child: _MenuCard(
                     children: <Widget>[
-                      ListRow(
-                        icon: PhosphorIcons.arrowCircleUp(),
-                        label: tr('check_for_update'),
-                        onTap: () => _push(const UpdateScreen(isForced: false)),
-                      ),
                       ListRow(
                         icon: PhosphorIcons.shareNetwork(),
                         label: tr('shared_the_app'),
@@ -268,6 +256,7 @@ class _MyFlixQuestScreenState extends State<MyFlixQuestScreen> {
                     // Beta115: the My Flix title pill is frosted at
                     // the pill standard when the toggle is on.
                     glass: true,
+                    blur: false,
                     maxSigma: LiquidGlass.pillBlurSigma,
                     child: Center(
                       child: Text(
@@ -425,6 +414,7 @@ class _MyFlixSectionHeader extends StatelessWidget {
               // Beta115: the "See all" pill is frosted at the pill
               // standard when the toggle is on.
               glass: true,
+              blur: false,
               maxSigma: LiquidGlass.pillBlurSigma,
               child: Material(
                 color: Colors.transparent,
@@ -501,6 +491,7 @@ class _ViewingInsightsPill extends StatelessWidget {
       // Beta115: the weekly-insights summary pill is frosted at the
       // pill standard when the toggle is on.
       glass: true,
+      blur: false,
       maxSigma: LiquidGlass.pillBlurSigma,
       child: Material(
         color: Colors.transparent,

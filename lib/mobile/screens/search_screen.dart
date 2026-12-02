@@ -585,7 +585,7 @@ class _SearchHeaderDelegate extends SliverPersistentHeaderDelegate {
             if (chips != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: FilterChips(chips: chips),
+                child: FilterChips(chips: chips, blur: false),
               ),
           ],
         ),
@@ -635,6 +635,7 @@ class _RecentSearches extends StatelessWidget {
                 ),
                 // Clear in a small glass pill, not plain text.
                 GlassChip(
+                  blur: false,
                   child: Material(
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadii.chip),
@@ -702,6 +703,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     return GlassChip(
+      blur: false,
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadii.chip),
@@ -914,6 +916,7 @@ class _TopSearchRow extends StatelessWidget {
                       // Beta115: the Play circle over the poster is a
                       // frosted pill at the pill standard.
                       glass: true,
+                      blur: false,
                       maxSigma: LiquidGlass.pillBlurSigma,
                       child: Material(
                         color: Colors.transparent,

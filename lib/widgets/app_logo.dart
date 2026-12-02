@@ -21,7 +21,7 @@ bool isValidRemoteLogoSvg(String source) {
 }
 
 /// Displays the Remote Config logo when available and a bundled asset when it
-/// is not. Seasonal theme logos take precedence over the general app logo.
+/// is not. The general app logo is the only remote logo.
 ///
 /// Beta108 item 5: the bundled fallback is the current vector F (v5), and
 /// it is tinted with the theme accent by default — gold when Material 3

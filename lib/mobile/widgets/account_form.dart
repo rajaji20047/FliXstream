@@ -124,9 +124,10 @@ class AccountFormPage extends StatelessWidget {
               right: gutter,
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: title,
                 leading: Navigator.of(context).canPop()
-                    ? const GlassBackButton(size: 40)
+                    ? const GlassBackButton(size: 40, blur: false)
                     : const SizedBox.square(dimension: 48),
               ),
             ),

@@ -915,6 +915,7 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
         label: tr('download_action'),
         icon: PhosphorIcons.downloadSimple(),
         glass: true,
+        blur: false,
         height: 48,
         onPressed:
             _starting ? null : () => _run(() => _playMovie(download: true)),
@@ -1609,6 +1610,7 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
       ),
       child: Center(
         child: FilterChips(
+          blur: false,
           chips: <FilterChipSpec>[
             for (final option in DetailsTab.values)
               FilterChipSpec(

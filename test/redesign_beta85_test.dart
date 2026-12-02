@@ -1,5 +1,4 @@
 import 'package:flixquest/models/app_colors.dart';
-import 'package:flixquest/models/occasional_theme.dart';
 import 'package:flixquest/widgets/liquid_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,18 +84,4 @@ void main() {
     });
   });
 
-  group('beta85 redesign: seasonal themes still resolve', () {
-    test('Christmas resolves on Dec 1 with no effect', () {
-      final catalog = OccasionalThemeCatalog.builtIn(
-        now: DateTime.utc(2026, 12, 1),
-      );
-      final active = catalog.resolve(
-        selectedThemeId: 'automatic',
-        now: DateTime.utc(2026, 12, 1),
-      );
-      expect(active?.id, 'christmas');
-      expect(active?.effect.type, OccasionalEffectType.none);
-      expect(active?.effect.enabled, isTrue);
-    });
-  });
 }

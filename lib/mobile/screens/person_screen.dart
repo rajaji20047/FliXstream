@@ -389,6 +389,7 @@ class _PersonScreenState extends State<PersonScreen> {
         padding: EdgeInsets.fromLTRB(gutter, AppSpace.xxl, gutter, AppSpace.md),
         sliver: SliverToBoxAdapter(
           child: SegmentSwitch<_Kind>(
+            blur: false,
             segments: <Segment<_Kind>>[
               Segment(
                 _Kind.movies,

@@ -10,7 +10,6 @@ import '../../functions/language_names.dart';
 import '../../models/app_colors.dart';
 import '../../models/app_mode.dart';
 import '../../screens/common/language_choose.dart' show appLanguageChoices;
-import '../../screens/common/update_screen.dart';
 import '../../functions/subtitle_style.dart';
 import '../../provider/settings_provider.dart';
 import '../../provider/app_dependency_provider.dart';
@@ -21,7 +20,6 @@ import '../widgets/tv_dialog.dart';
 import '../widgets/tv_list_row.dart';
 import '../widgets/tv_page_header.dart';
 import '../widgets/tv_provider_order_dialog.dart';
-import 'tv_server_status_screen.dart';
 
 class TvSettingsScreen extends StatelessWidget {
   const TvSettingsScreen({
@@ -39,8 +37,6 @@ class TvSettingsScreen extends StatelessWidget {
     Localizations.localeOf(context);
     final settings = context.watch<SettingsProvider>();
     final appDependencies = context.watch<AppDependencyProvider>();
-    final occasionalCatalog = appDependencies.occasionalThemeCatalog;
-    final occasionalThemes = appDependencies.availableOccasionalThemes;
     return _TvSettingsFocusEntry(
       focusController: focusController,
       builder: (themeFocusNode) {
@@ -70,29 +66,6 @@ class TvSettingsScreen extends StatelessWidget {
             onActivate: () => appDependencies.ambientModeEnabled =
                 !appDependencies.ambientModeEnabled,
           ),
-          if (occasionalCatalog.enabled)
-            _TvSettingTile(
-              key: const ValueKey<String>('seasonal-themes'),
-              label: tr('seasonal_themes'),
-              value: appDependencies.occasionalThemeEnabled
-                  ? tr('tv_on')
-                  : tr('player_off'),
-              icon: PhosphorIcons.sparkle(),
-              onActivate: () => appDependencies.occasionalThemeEnabled =
-                  !appDependencies.occasionalThemeEnabled,
-            ),
-          if (occasionalCatalog.enabled &&
-              appDependencies.occasionalThemeEnabled &&
-              occasionalCatalog.allowUserSelection &&
-              occasionalThemes.isNotEmpty)
-            _TvSettingTile(
-              key: const ValueKey<String>('seasonal-theme'),
-              label: tr('occasional_theme'),
-              value: _occasionalThemeLabel(appDependencies),
-              icon: PhosphorIcons.sparkle(),
-              onActivate: () =>
-                  _showOccasionalThemePicker(context, appDependencies),
-            ),
           _TvSettingTile(
             key: const ValueKey<String>('color-theme'),
             label: tr('tv_color_theme'),
@@ -248,29 +221,6 @@ class TvSettingsScreen extends StatelessWidget {
           ),
         ];
         final aboutTiles = <Widget>[
-          _TvSettingTile(
-            key: const ValueKey<String>('app-updates'),
-            label: tr('tv_app_updates'),
-            value: tr('tv_check_for_updates'),
-            icon: PhosphorIcons.downloadSimple(),
-            onActivate: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    const UpdateScreen(isForced: false, television: true),
-              ),
-            ),
-          ),
-          _TvSettingTile(
-            key: const ValueKey<String>('server-status'),
-            label: tr('tv_server_status'),
-            value: tr('tv_server_status_detail'),
-            icon: PhosphorIcons.pulse(),
-            onActivate: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const TvServerStatusScreen(),
-              ),
-            ),
-          ),
         ];
 
         return Padding(
@@ -306,8 +256,6 @@ class TvSettingsScreen extends StatelessWidget {
                         children: <Widget>[
                           _TvSettingsSection(
                             title: tr('tv_appearance'),
-                            subtitle:
-                                tr('tv_theme_backdrop_and_seasonal_details'),
                             children: appearanceTiles,
                           ),
                           const SizedBox(height: 22),
@@ -486,18 +434,6 @@ class TvSettingsScreen extends StatelessWidget {
     };
   }
 
-  static String _occasionalThemeLabel(AppDependencyProvider provider) {
-    if (provider.selectedOccasionalThemeId == 'automatic') {
-      return tr('automatic');
-    }
-    for (final theme in provider.availableOccasionalThemes) {
-      if (theme.id == provider.selectedOccasionalThemeId) {
-        return theme.displayName;
-      }
-    }
-    return tr('automatic');
-  }
-
   static String _colorThemeLabel(int index) => switch (index) {
         -1 => 'FliXtended',
         AppColor.customIndex => tr('tv_custom'),
@@ -594,36 +530,6 @@ class TvSettingsScreen extends StatelessWidget {
           label: tr('tv_done'),
           onPressed: () => Navigator.of(context).pop(),
         ),
-      ],
-    );
-  }
-
-  static Future<void> _showOccasionalThemePicker(
-    BuildContext context,
-    AppDependencyProvider provider,
-  ) {
-    final options = <String, String>{
-      'automatic': tr('automatic'),
-      for (final theme in provider.availableOccasionalThemes)
-        theme.id: theme.displayName,
-    };
-    return showTvDialog<void>(
-      context: context,
-      title: tr('occasional_theme'),
-      content: Text(
-        tr('tv_automatic_uses_the_highest_priority_active_occasion'),
-      ),
-      actions: <TvDialogAction>[
-        for (final option in options.entries)
-          TvDialogAction(
-            label: option.value,
-            autofocus: provider.selectedOccasionalThemeId == option.key,
-            isPrimary: provider.selectedOccasionalThemeId == option.key,
-            onPressed: () {
-              provider.selectOccasionalTheme(option.key);
-              Navigator.of(context).pop();
-            },
-          ),
       ],
     );
   }
@@ -1234,7 +1140,7 @@ class _TvColorThemePickerState extends State<_TvColorThemePicker> {
 class _TvSettingsSection extends StatelessWidget {
   const _TvSettingsSection({
     required this.title,
-    required this.subtitle,
+    this.subtitle = '',
     required this.children,
   });
 

@@ -615,6 +615,7 @@ class _ChannelListState extends State<ChannelList> {
                       // agreed); they are not reshaped into pills.
                       GlassHeaderRow(
                         glass: true,
+                        blur: false,
                         title: tr('live_tv'),
                         titleHeight: 40,
                         hugTitle: true,
@@ -627,6 +628,7 @@ class _ChannelListState extends State<ChannelList> {
                               Semantics(
                                 label: tr('live_tv_source'),
                                 child: ChoicePill(
+                                  blur: false,
                                   spec: FilterChipSpec(
                                     label: _source.label,
                                     icon: _sourceIcon(_source),
@@ -642,6 +644,7 @@ class _ChannelListState extends State<ChannelList> {
                               const SizedBox(width: AppSpace.sm),
                             GlassRoundButton(
                               glass: true,
+                              blur: false,
                               icon: PhosphorIcons.arrowsClockwise(),
                               size: 40,
                               tooltip: tr('refresh'),
@@ -656,6 +659,7 @@ class _ChannelListState extends State<ChannelList> {
                       if (_source.hasSchedule) ...<Widget>[
                         const SizedBox(height: AppSpace.sm),
                         SegmentSwitch<_LiveTvMode>(
+                          blur: false,
                           segments: <Segment<_LiveTvMode>>[
                             Segment(
                               _LiveTvMode.channels,
@@ -879,6 +883,7 @@ class _ChannelListState extends State<ChannelList> {
           const SizedBox(height: AppSpace.md),
           if (!isSchedule) ...<Widget>[
             FilterChips(
+              blur: false,
               chips: <FilterChipSpec>[
                 for (final (scope, label) in <(_ChannelScope, String)>[
                   (_ChannelScope.all, tr('all')),
@@ -903,6 +908,7 @@ class _ChannelListState extends State<ChannelList> {
                 when letters.length > 1) ...<Widget>[
               const SizedBox(height: AppSpace.sm),
               FilterChips(
+                blur: false,
                 chips: <FilterChipSpec>[
                   FilterChipSpec(
                     label: 'A–Z',
@@ -920,6 +926,7 @@ class _ChannelListState extends State<ChannelList> {
             ],
           ] else if (epg != null && epg.days.isNotEmpty) ...<Widget>[
             FilterChips(
+              blur: false,
               chips: <FilterChipSpec>[
                 for (var i = 0; i < epg.days.length; i++)
                   FilterChipSpec(
@@ -933,6 +940,7 @@ class _ChannelListState extends State<ChannelList> {
                 when sports.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpace.sm),
               FilterChips(
+                blur: false,
                 chips: <FilterChipSpec>[
                   FilterChipSpec(
                     label: tr('my_sports'),
@@ -1453,6 +1461,7 @@ class _ChannelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     return GlassChip(
+      blur: false,
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadii.chip),
@@ -1679,6 +1688,7 @@ class _SportPickerSheetState extends State<_SportPickerSheet> {
                 children: <Widget>[
                   for (final sport in liveSports)
                     ChoicePill(
+                      blur: false,
                       spec: FilterChipSpec(
                         label: '${sport.emoji} ${tr(sport.labelKey)}',
                         selected: _selected.contains(sport.id),

@@ -25,10 +25,8 @@ import 'services/deep_link_dispatcher.dart';
 import 'services/home_widget_service.dart';
 import 'services/tmdb_connectivity.dart';
 import 'mobile/app/mobile_shell.dart';
-import 'mobile/app/mobile_update_gate.dart';
 import 'tv/platform/device_presentation.dart';
 import 'tv/navigation/tv_back_key_guard.dart';
-import 'tv/widgets/tv_update_gate.dart';
 
 class FlixQuest extends StatefulWidget {
   const FlixQuest(
@@ -210,7 +208,6 @@ class _FlixQuestState extends State<FlixQuest>
                   appColor: selectedAppColor,
                   compactCorners:
                       devicePresentation != DevicePresentation.television,
-                  occasionalTheme: appDependencyProvider.activeOccasionalTheme,
                   ambientColor: appDependencyProvider.activeAmbientColor,
                 );
                 unawaited(
@@ -244,16 +241,7 @@ class _FlixQuestState extends State<FlixQuest>
                           isDarkTheme ? Brightness.light : Brightness.dark,
                       systemNavigationBarContrastEnforced: false,
                     ),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (devicePresentation == DevicePresentation.television)
-                          TvUpdateGate(child: child ?? const SizedBox.shrink())
-                        else
-                          MobileUpdateGate(
-                              child: child ?? const SizedBox.shrink()),
-                      ],
-                    ),
+                    child: child ?? const SizedBox.shrink(),
                   ),
                   theme: appTheme,
                   home: UserState(

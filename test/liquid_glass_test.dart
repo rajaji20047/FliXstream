@@ -441,8 +441,9 @@ void main() {
     // blur is the frosted strength, not the old light sigma.
     // Beta121 cut the standard 12 → 8: sigma 12 was too laggy on his
     // phone ("too laggy" with blur on, "smooth like butter" with it
-    // off) — weaker, not gone.
-    expect(LiquidGlass.pillBlurSigma, 8);
+    // off) — weaker, not gone. Dec 2 cuts it 8 → 4: the same lag from
+    // the same mechanism, cost roughly with sigma squared.
+    expect(LiquidGlass.pillBlurSigma, 4);
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(brightness: Brightness.dark),
@@ -459,7 +460,7 @@ void main() {
     expectUniformFaintBorder(tester, LiquidGlassPill);
   });
 
-  testWidgets('beta104: home surfaces keep their light blur at sigma 6',
+  testWidgets('beta104: home surfaces keep their light blur at sigma 4',
       (tester) async {
     // Aadil, Nov 26 (refined twice): the home screen keeps a light
     // blur — first "eight or seven, something like that", then "bring
@@ -467,12 +468,14 @@ void main() {
     // it was — while the rest of the app drops to the light standard
     // (3). Home surfaces opt out of the light clamp with maxSigma.
     // Beta107: the home header itself went flat with the M3 migration,
-    // but the constant and the glass opt-in path keep the sigma-6
-    // standard for the surfaces that still blur at it. Beta115: the
-    // hero Play button moved to the pill standard (8 since beta121);
-    // this test pins the explicit-maxSigma path itself, not the hero
-    // button.
-    expect(LiquidGlass.homeBlurSigma, 6);
+    // but the constant and the glass opt-in path keep the sigma-4
+    // standard (6 at beta104, cut to 4 Dec 2: same lag, same
+    // mechanism, cost roughly with sigma squared) for the surfaces
+    // that still blur at it. Beta115: the
+    // hero Play button moved to the pill standard (4 since Dec 2, 8
+    // since beta121); this test pins the explicit-maxSigma path
+    // itself, not the hero button.
+    expect(LiquidGlass.homeBlurSigma, 4);
     expect(LiquidGlass.lightBlurSigma, 3);
     await tester.pumpWidget(
       MaterialApp(

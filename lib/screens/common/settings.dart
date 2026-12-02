@@ -119,8 +119,6 @@ class _SettingsState extends State<Settings> {
     final settingsValues = Provider.of<SettingsProvider>(context);
     final palette = AppPalette.of(context);
     final appDependencies = context.watch<AppDependencyProvider>();
-    final occasionalCatalog = appDependencies.occasionalThemeCatalog;
-    final occasionalThemes = appDependencies.availableOccasionalThemes;
 
     final langs = appLanguageChoices();
 
@@ -194,23 +192,6 @@ class _SettingsState extends State<Settings> {
                             appDependencies.ambientModeEnabled = value;
                           },
                         ),
-                        if (occasionalCatalog.enabled)
-                          SwitchRow(
-                            value: appDependencies.occasionalThemeEnabled,
-                            icon: PhosphorIcons.sparkle(),
-                            label: tr('seasonal_themes'),
-                            subtitle: tr('seasonal_themes_description'),
-                            onChanged: (value) {
-                              appDependencies.occasionalThemeEnabled = value;
-                            },
-                          ),
-                        if (occasionalCatalog.enabled &&
-                            appDependencies.occasionalThemeEnabled &&
-                            occasionalCatalog.allowUserSelection &&
-                            occasionalThemes.isNotEmpty)
-                          _OccasionalThemeChoiceTile(
-                            provider: appDependencies,
-                          ),
                         ListRow(
                           icon: PhosphorIcons.play(),
                           label: tr('player_settings'),
@@ -326,6 +307,7 @@ class _SettingsState extends State<Settings> {
                           trailing: PillButton(
                               label: tr('clear'),
                               glass: true,
+                              blur: false,
                               icon: PhosphorIcons.eraser(),
                               onPressed: () async {
                                 await clearCache().then((value) {
@@ -451,6 +433,7 @@ class _SettingsState extends State<Settings> {
                 ),
                 child: GlassHeaderRow(
                   glass: true,
+                  blur: false,
                   title: tr('settings'),
                   leading: Navigator.of(context).canPop()
                       ? const GlassBackButton(size: 40)
@@ -459,203 +442,6 @@ class _SettingsState extends State<Settings> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OccasionalThemeChoiceTile extends StatelessWidget {
-  const _OccasionalThemeChoiceTile({required this.provider});
-
-  final AppDependencyProvider provider;
-
-  String get _selectedLabel {
-    if (provider.selectedOccasionalThemeId == 'automatic') {
-      return tr('automatic');
-    }
-    for (final theme in provider.availableOccasionalThemes) {
-      if (theme.id == provider.selectedOccasionalThemeId) {
-        return theme.displayName;
-      }
-    }
-    return tr('automatic');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListRow(
-      onTap: () => _showChoices(context),
-      icon: PhosphorIcons.sparkle(),
-      label: tr('occasional_theme'),
-      subtitle: tr('seasonal_theme_selection_description'),
-      value: _selectedLabel,
-    );
-  }
-
-  Future<void> _showChoices(BuildContext context) {
-    return showAppSheet<void>(
-      context,
-      builder: (sheetContext) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(sheetContext).height * .78,
-        ),
-        child: ListView(
-          shrinkWrap: true,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(sheetContext).bottom + AppSpace.lg,
-          ),
-          children: [
-            SheetTitle(tr('occasional_theme')),
-            _OccasionalThemeOption(
-              title: tr('automatic'),
-              description: tr('automatic_theme_description'),
-              colors: const [],
-              selected: provider.selectedOccasionalThemeId == 'automatic',
-              onTap: () {
-                provider.selectOccasionalTheme('automatic');
-                Navigator.pop(sheetContext);
-              },
-            ),
-            for (final theme in provider.availableOccasionalThemes)
-              _OccasionalThemeOption(
-                title: theme.displayName,
-                description: theme.description.isEmpty
-                    ? tr('active_seasonal_theme')
-                    : theme.description,
-                colors: [
-                  theme.primaryColor,
-                  theme.secondaryColor,
-                  theme.tertiaryColor,
-                ],
-                selected: provider.selectedOccasionalThemeId == theme.id,
-                onTap: () {
-                  provider.selectOccasionalTheme(theme.id);
-                  Navigator.pop(sheetContext);
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OccasionalThemeOption extends StatelessWidget {
-  const _OccasionalThemeOption({
-    required this.title,
-    required this.description,
-    required this.colors,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String title;
-  final String description;
-  final List<Color> colors;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final gutter = AppSpace.gutter(context);
-    // Selected reads through gold, as on a selected chip: a gold-tinted
-    // glass card with a stronger gold edge and gold text, never a solid
-    // fill.
-    final titleColor =
-        selected ? LiquidGlass.accentOf(context) : palette.foreground;
-    final detailColor = selected
-        ? LiquidGlass.accentOf(context).withValues(alpha: .72)
-        : palette.mutedText;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpace.sm),
-      child: GlassCard(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        blur: false,
-        tint: selected
-            ? LiquidGlass.accentOf(context).withValues(alpha: 0.18)
-            : null,
-        // Beta96: a selected row is a soft tint capsule — the border
-        // stays the faint neutral hairline, never a stronger accent
-        // stroke.
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 48,
-                    height: 34,
-                    child: colors.isEmpty
-                        ? Icon(
-                            PhosphorIcons.magicWand(),
-                            color: selected
-                                ? LiquidGlass.accentOf(context)
-                                : palette.mutedText,
-                          )
-                        : Stack(
-                            children: [
-                              for (var index = 0;
-                                  index < colors.length;
-                                  index++)
-                                Positioned(
-                                  left: index * 11.0,
-                                  top: index.isOdd ? 7 : 1,
-                                  child: Container(
-                                    width: 25,
-                                    height: 25,
-                                    decoration: BoxDecoration(
-                                      color: colors[index],
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: selected
-                                            ? LiquidGlass.accentOf(context)
-                                                .withValues(alpha: 0.5)
-                                            : palette.surface,
-                                        width: 2,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                  ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: AppType.cardTitle.copyWith(
-                            fontSize: 15,
-                            color: titleColor,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.metadata.copyWith(color: detailColor),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (selected)
-                    Icon(PhosphorIcons.check(),
-                        color: LiquidGlass.accentOf(context)),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

@@ -27,7 +27,6 @@ import '../../widgets/liquid_glass.dart';
 import '../app/mobile_tabs.dart';
 import '../collections.dart';
 import '../my_list.dart';
-import '../../screens/common/update_screen.dart';
 import '../widgets/category_section.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/genre_sheet.dart';
@@ -386,12 +385,10 @@ class _HomeScreenState extends State<HomeScreen>
           opacity: _fade,
           sliver: SliverList.builder(
             itemCount: rows.length,
-            itemBuilder: (context, index) => rows[index] is HomeOptionalRow
-                ? rows[index]
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
-                    child: rows[index],
-                  ),
+            itemBuilder: (context, index) => Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.rowGap),
+              child: rows[index],
+            ),
           ),
         ),
       ];
@@ -469,9 +466,6 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: AppSpace.md)),
-              const SliverToBoxAdapter(
-                child: HomeOptionalRow(child: UpdateBottom()),
-              ),
               ...content,
               SliverToBoxAdapter(
                 child: SizedBox(height: media.padding.bottom + AppSpace.sm),
@@ -648,6 +642,7 @@ class _HomeHeader extends StatelessWidget {
                 label: 'FliXtended',
                 child: GlassHeaderRow(
                   glass: true,
+                  blur: false,
                   title: 'FLIXTENDED',
                   titleHeight: 40,
                   hugTitle: true,
@@ -666,6 +661,7 @@ class _HomeHeader extends StatelessWidget {
                       // Beta115: the header logo circle is a frosted
                       // pill at the pill standard.
                       glass: true,
+                      blur: false,
                       maxSigma: LiquidGlass.pillBlurSigma,
                       child: Center(
                         child: AppLogo(
@@ -693,6 +689,7 @@ class _HomeHeader extends StatelessWidget {
                             // Beta115: the downloads circle is a
                             // frosted pill at the pill standard.
                             glass: true,
+                            blur: false,
                             maxSigma: LiquidGlass.pillBlurSigma,
                             child: const SizedBox.expand(),
                           ),
@@ -718,7 +715,7 @@ class _HomeHeader extends StatelessWidget {
               ),
             ),
           ),
-          FilterChips(chips: chips),
+          FilterChips(chips: chips, blur: false),
         ],
       ),
     );
@@ -809,7 +806,6 @@ List<Widget> homeRows(
       );
 
   return <Widget>[
-    // The update notice is a fixed Home slot above these feed rows.
     if (heroes.isNotEmpty)
       HeroCarousel(
         key: ValueKey<HomeFilter>(filter),
@@ -938,61 +934,4 @@ List<Widget> homeRows(
         onSeeAll: () => onOpenCategory(category),
       ),
   ];
-}
-
-/// A row that may have nothing to show (the update notice): the gap
-/// under it appears only when it does.
-class HomeOptionalRow extends StatelessWidget {
-  const HomeOptionalRow({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      _GapBelowIfShown(gap: AppSpace.rowGap, child: child);
-}
-
-/// Puts [gap] under [child] only when the child takes up room, so an empty
-/// row leaves no hole between rows.
-class _GapBelowIfShown extends SingleChildRenderObjectWidget {
-  const _GapBelowIfShown({required this.gap, super.child});
-
-  final double gap;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderGapBelowIfShown(gap);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderGapBelowIfShown renderObject,
-  ) =>
-      renderObject.gap = gap;
-}
-
-class _RenderGapBelowIfShown extends RenderShiftedBox {
-  _RenderGapBelowIfShown(this._gap) : super(null);
-
-  double _gap;
-  set gap(double value) {
-    if (value == _gap) return;
-    _gap = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void performLayout() {
-    final child = this.child;
-    if (child == null) {
-      size = constraints.constrain(Size.zero);
-      return;
-    }
-    child.layout(constraints.loosen(), parentUsesSize: true);
-    (child.parentData! as BoxParentData).offset = Offset.zero;
-    final height = child.size.height;
-    size = constraints.constrain(
-      Size(child.size.width, height > 0 ? height + _gap : 0),
-    );
-  }
 }

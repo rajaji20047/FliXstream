@@ -898,7 +898,7 @@ class _SingleSymbolPainter extends CustomPainter {
 /// The floating symbols layer for a themed list detail screen.
 ///
 /// [theme] supplies the symbols and their colours; [enabled] is the
-/// user's effects toggle. Like the seasonal overlay, it stops animating
+/// user's effects toggle. It stops animating
 /// when the app is backgrounded or reduced motion is on, and it never
 /// takes touches. Ten symbols drift slowly down the screen, swaying
 /// and turning gently — a lightsaber theme cycles its blade colours,
@@ -1004,9 +1004,7 @@ class _ListThemeSymbolsOverlayState extends State<ListThemeSymbolsOverlay>
 
 /// Turns the repeating controller phase into a monotonically
 /// increasing value, so individual symbols can wrap naturally without
-/// the whole field jumping back every controller cycle. (The seasonal
-/// overlay keeps its own copy of this idea; this one lives here so
-/// this file does not reach into that file's test-only member.)
+/// the whole field jumping back every controller cycle.
 class _SymbolClock extends ChangeNotifier {
   _SymbolClock(this._controller) {
     _previousPhase = _controller.value;

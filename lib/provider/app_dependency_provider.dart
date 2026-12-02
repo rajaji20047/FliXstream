@@ -1,11 +1,9 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../constants/api_constants.dart';
-import '../models/occasional_theme.dart';
 import '../preferences/app_dependency_preferences.dart';
 import '../services/kaveri_service.dart';
 
@@ -80,28 +78,6 @@ class AppDependencyProvider extends ChangeNotifier {
   bool _kaveriEnabled = true;
   bool get kaveriEnabled => _kaveriEnabled;
 
-  bool _isForcedUpdate = false;
-  bool get isForcedUpdate => _isForcedUpdate;
-
-  String _latestAppVersion = '';
-  String get latestAppVersion => _latestAppVersion;
-
-  int _latestBuildNumber = 0;
-  int get latestBuildNumber => _latestBuildNumber;
-
-  int _minimumBuildNumber = 0;
-  int get minimumBuildNumber => _minimumBuildNumber;
-
-  String _appDownloadUrl = '';
-  String get appDownloadUrl => _appDownloadUrl;
-
-  /// Split-APK links keyed by ABI; see [AppUpdateService.resolveDownloadUrl].
-  Map<String, String> _abiDownloadUrls = const {};
-  Map<String, String> get abiDownloadUrls => _abiDownloadUrls;
-
-  String _changeLog = '';
-  String get changeLog => _changeLog;
-
   String _tmdbProxy = '';
   String get tmdbProxy => _tmdbProxy;
 
@@ -123,41 +99,21 @@ class AppDependencyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  OccasionalThemeCatalog _occasionalThemeCatalog =
-      const OccasionalThemeCatalog.disabled();
-  String _selectedOccasionalThemeId = 'automatic';
-  bool _occasionalThemeEnabled = true;
   bool _ambientModeEnabled = false;
   int _nextAmbientScopeId = 0;
   final Map<int, Color?> _ambientScopes = <int, Color?>{};
-  Timer? _occasionalThemeBoundaryTimer;
 
-  OccasionalThemeCatalog get occasionalThemeCatalog => _occasionalThemeCatalog;
-  String get selectedOccasionalThemeId => _selectedOccasionalThemeId;
-  bool get occasionalThemeEnabled => _occasionalThemeEnabled;
   bool get ambientModeEnabled => _ambientModeEnabled;
   Color? get activeAmbientColor {
-    if (!_ambientModeEnabled || activeOccasionalTheme != null) return null;
+    if (!_ambientModeEnabled) return null;
     for (final color in _ambientScopes.values.toList().reversed) {
       if (color != null) return color;
     }
     return null;
   }
 
-  List<OccasionalTheme> get availableOccasionalThemes =>
-      _occasionalThemeCatalog.activeThemes
-          .where((theme) => theme.userSelectable)
-          .toList(growable: false);
-  OccasionalTheme? get activeOccasionalTheme => !_occasionalThemeEnabled
-      ? null
-      : _occasionalThemeCatalog.resolve(
-          selectedThemeId: _selectedOccasionalThemeId,
-        );
-  String get effectiveLogoUrl {
-    final occasionalLogo = activeOccasionalTheme?.logoUrl.trim() ?? '';
-    if (occasionalLogo.isNotEmpty) return occasionalLogo;
-    return _flixQuestLogo == 'default' ? '' : _flixQuestLogo.trim();
-  }
+  String get effectiveLogoUrl =>
+      _flixQuestLogo == 'default' ? '' : _flixQuestLogo.trim();
 
   Future<void> getFQUrl() async {
     final instances = await _preferences.getFQInstances();
@@ -261,66 +217,6 @@ class AppDependencyProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  set isForcedUpdate(bool value) {
-    _isForcedUpdate = value;
-    notifyListeners();
-  }
-
-  Future<void> getUpdateConfiguration() async {
-    final config = _preferences.getUpdateConfiguration();
-    _isForcedUpdate = config['forced'] as bool;
-    _latestAppVersion = config['latestVersion'] as String;
-    _latestBuildNumber = config['latestBuild'] as int;
-    _minimumBuildNumber = config['minimumBuild'] as int;
-    _appDownloadUrl = config['downloadUrl'] as String;
-    _abiDownloadUrls = config['abiDownloadUrls'] as Map<String, String>;
-    _changeLog = config['changeLog'] as String;
-    notifyListeners();
-  }
-
-  void setUpdateConfiguration({
-    required bool forced,
-    required String latestVersion,
-    required int latestBuild,
-    required int minimumBuild,
-    required String downloadUrl,
-    Map<String, String> abiDownloadUrls = const {},
-    required String changeLog,
-  }) {
-    final normalizedVersion = latestVersion.trim();
-    final normalizedDownloadUrl = downloadUrl.trim();
-    final normalizedAbiUrls = Map<String, String>.unmodifiable({
-      for (final entry in abiDownloadUrls.entries)
-        if (entry.value.trim().isNotEmpty) entry.key: entry.value.trim(),
-    });
-    if (_isForcedUpdate == forced &&
-        _latestAppVersion == normalizedVersion &&
-        _latestBuildNumber == latestBuild &&
-        _minimumBuildNumber == minimumBuild &&
-        _appDownloadUrl == normalizedDownloadUrl &&
-        mapEquals(_abiDownloadUrls, normalizedAbiUrls) &&
-        _changeLog == changeLog) {
-      return;
-    }
-    _isForcedUpdate = forced;
-    _latestAppVersion = normalizedVersion;
-    _latestBuildNumber = latestBuild;
-    _minimumBuildNumber = minimumBuild;
-    _appDownloadUrl = normalizedDownloadUrl;
-    _abiDownloadUrls = normalizedAbiUrls;
-    _changeLog = changeLog;
-    _preferences.setUpdateConfiguration(
-      forced: forced,
-      latestVersion: normalizedVersion,
-      latestBuild: latestBuild,
-      minimumBuild: minimumBuild,
-      downloadUrl: normalizedDownloadUrl,
-      abiDownloadUrls: normalizedAbiUrls,
-      changeLog: changeLog,
-    );
-    notifyListeners();
-  }
-
   Future<void> getTmdbProxy() async {
     tmdbProxy = await _preferences.getTmdbProxy();
   }
@@ -328,24 +224,6 @@ class AppDependencyProvider extends ChangeNotifier {
   set tmdbProxy(String value) {
     _tmdbProxy = value;
     _preferences.setTmdbProxy(value);
-    notifyListeners();
-  }
-
-  Future<void> getOccasionalTheme({bool preserveSelection = false}) async {
-    // No enabled cached catalog — first launch, or a remote catalog that
-    // was never published — means the built-in seasons, not no seasons.
-    // An explicit remote catalog arriving later still takes over through
-    // applyRemoteOccasionalTheme, including an explicit disable.
-    _occasionalThemeCatalog = OccasionalThemeCatalog.withBuiltInFallback(
-      OccasionalThemeCatalog.fromJsonString(
-        await _preferences.getOccasionalTheme(),
-      ),
-    );
-    _selectedOccasionalThemeId =
-        (await _preferences.getOccasionalThemeSelection()).trim().toLowerCase();
-    _occasionalThemeEnabled = await _preferences.getOccasionalThemeEnabled();
-    if (!preserveSelection) _normalizeOccasionalThemeSelection(persist: true);
-    _scheduleOccasionalThemeBoundary();
     notifyListeners();
   }
 
@@ -379,93 +257,5 @@ class AppDependencyProvider extends ChangeNotifier {
     _ambientScopes.remove(id);
     if (wasActive == activeAmbientColor) return;
     notifyListeners();
-  }
-
-  set occasionalThemeCatalog(OccasionalThemeCatalog value) =>
-      applyOccasionalThemeCatalog(value);
-
-  /// Provider switches may temporarily omit a theme the user chose. Resolve
-  /// the current catalog normally while keeping that preference for its return.
-  void applyOccasionalThemeCatalog(OccasionalThemeCatalog value,
-      {bool preserveSelection = false}) {
-    _occasionalThemeCatalog = value;
-    _preferences.setOccasionalTheme(value.toJsonString());
-    if (!preserveSelection) _normalizeOccasionalThemeSelection(persist: true);
-    _scheduleOccasionalThemeBoundary();
-    notifyListeners();
-  }
-
-  /// Applies a remotely supplied catalog only when it is structurally valid.
-  /// Invalid updates leave the persisted/active catalog untouched so built-in
-  /// occasion presets continue to provide the fallback experience.
-  bool applyRemoteOccasionalTheme(String json) {
-    final catalog = OccasionalThemeCatalog.tryFromJsonString(json);
-    if (catalog == null) return false;
-    occasionalThemeCatalog = catalog;
-    return true;
-  }
-
-  void selectOccasionalTheme(String id) {
-    final normalized = id.trim().toLowerCase();
-    if (normalized != 'automatic' &&
-        !availableOccasionalThemes.any((theme) => theme.id == normalized)) {
-      return;
-    }
-    if (_selectedOccasionalThemeId == normalized) return;
-    _selectedOccasionalThemeId = normalized;
-    _preferences.setOccasionalThemeSelection(normalized);
-    notifyListeners();
-  }
-
-  set occasionalThemeEnabled(bool value) {
-    if (_occasionalThemeEnabled == value) return;
-    _occasionalThemeEnabled = value;
-    _preferences.setOccasionalThemeEnabled(value);
-    notifyListeners();
-  }
-
-  void _normalizeOccasionalThemeSelection({required bool persist}) {
-    final valid = _selectedOccasionalThemeId == 'automatic' ||
-        (_occasionalThemeCatalog.allowUserSelection &&
-            availableOccasionalThemes
-                .any((theme) => theme.id == _selectedOccasionalThemeId));
-    if (valid) return;
-    _selectedOccasionalThemeId = 'automatic';
-    if (persist) {
-      _preferences.setOccasionalThemeSelection('automatic');
-    }
-  }
-
-  void _scheduleOccasionalThemeBoundary() {
-    _occasionalThemeBoundaryTimer?.cancel();
-    final now = DateTime.now().toUtc();
-    DateTime? boundary;
-    for (final theme in _occasionalThemeCatalog.themes) {
-      if (!theme.enabled) continue;
-      DateTime? candidate;
-      if (theme.startsAt != null && now.isBefore(theme.startsAt!.toUtc())) {
-        candidate = theme.startsAt!.toUtc();
-      } else if (theme.isActiveAt(now) && theme.endsAt != null) {
-        candidate = theme.endsAt!.toUtc().add(
-              const Duration(milliseconds: 1),
-            );
-      }
-      if (candidate != null &&
-          (boundary == null || candidate.isBefore(boundary))) {
-        boundary = candidate;
-      }
-    }
-    if (boundary == null) return;
-    _occasionalThemeBoundaryTimer = Timer(boundary.difference(now), () {
-      _normalizeOccasionalThemeSelection(persist: true);
-      _scheduleOccasionalThemeBoundary();
-      notifyListeners();
-    });
-  }
-
-  @override
-  void dispose() {
-    _occasionalThemeBoundaryTimer?.cancel();
-    super.dispose();
   }
 }

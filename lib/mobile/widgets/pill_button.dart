@@ -38,6 +38,7 @@ class PillButton extends StatelessWidget {
     this.onArtwork = false,
     this.destructive = false,
     this.glass = false,
+    this.blur = true,
     super.key,
   }) : assert(height >= 48, 'A button is at least 48 dp tall');
 
@@ -60,6 +61,16 @@ class PillButton extends StatelessWidget {
 
   /// Liquid glass instead of a solid fill. Not combined with [destructive].
   final bool glass;
+
+  /// Dec 2: false renders the translucent fill without a
+  /// [BackdropFilter] — for buttons in scrolling content (details
+  /// actions, cards, lists), where a live blur would re-sample the
+  /// backdrop on every scroll frame, and for buttons whose spinner
+  /// ([busy]) would otherwise re-trigger the filter while it spins.
+  /// True (the default) keeps the frosted button: the hero Play and
+  /// My List buttons over artwork, and every sheet/dialog button over
+  /// a static backdrop, stay blurred.
+  final bool blur;
 
   @override
   Widget build(BuildContext context) {
@@ -184,8 +195,9 @@ class PillButton extends StatelessWidget {
     // Beta107 item 4(b): the primary button on artwork is liquid glass
     // with the blur — the title gold as a strong tint (0.70) over the
     // blurred artwork, so it reads as gold and the blur still shows
-    // through. The blur runs at the home light standard (sigma 6) so
-    // it reads over the poster; the label stays black on the gold, as
+    // through. The blur runs at the pill standard (sigma 4, Dec 2 —
+    // was 8 since beta121, was the home light standard 6 before that)
+    // so it reads over the poster; the label stays black on the gold, as
     // on the beta106 solid gold button. On the page the primary button
     // keeps its light gold wash, like the selected "All" pill.
     //
@@ -223,6 +235,7 @@ class PillButton extends StatelessWidget {
       maxSigma:
           onArtwork ? LiquidGlass.pillBlurSigma : LiquidGlass.lightBlurSigma,
       glass: !unselectedOnSurface,
+      blur: blur,
       tint: primary
           ? (!glassEnabled
               ? LiquidGlass.solidGoldOf(context)

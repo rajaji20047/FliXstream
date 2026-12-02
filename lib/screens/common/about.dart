@@ -154,9 +154,10 @@ class AboutPage extends StatelessWidget {
               // item 11; SettingsGroup now renders PlainGroupCard).
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: tr('about'),
                 leading: Navigator.of(context).canPop()
-                    ? const GlassBackButton(size: 40)
+                    ? const GlassBackButton(size: 40, blur: false)
                     : const SizedBox.square(dimension: 48),
               ),
             ),

@@ -114,6 +114,7 @@ class _EpisodesSectionState extends State<EpisodesSection> {
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
                     child: ChoicePill(
+                      blur: false,
                       spec: FilterChipSpec(
                         label: seasonDisplayName(current),
                         dropdown: widget.seasons.length > 1,

@@ -58,7 +58,7 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
       // the route can pop, instead of the AppBar's bare default arrow.
       leading: leading ??
           (Navigator.of(context).canPop()
-              ? const GlassBackButton(size: 40)
+              ? const GlassBackButton(size: 40, blur: false)
               : null),
       titleSpacing: 0,
       title: Column(
@@ -140,7 +140,14 @@ class SearchPill extends StatelessWidget {
       blurSigma: 12,
       // Beta115: the search field is a frosted pill at the pill
       // standard when the toggle is on.
+      // Dec 2: no live blur here — the field sits at the top of
+      // scrolling results, and its own content animates inside the
+      // filter: the caret blinks while focused and the searching
+      // spinner spins while results come in, either of which would
+      // re-trigger the filter every frame. The translucent fill +
+      // hairline keep the frosted look.
       glass: true,
+      blur: false,
       maxSigma: LiquidGlass.pillBlurSigma,
       child: SizedBox(
         height: height,
@@ -257,6 +264,7 @@ class SegmentSwitch<T> extends StatelessWidget {
     required this.onChanged,
     this.railHeight = height,
     this.contentPadding = const EdgeInsets.all(2),
+    this.blur = true,
     super.key,
   });
 
@@ -273,6 +281,13 @@ class SegmentSwitch<T> extends StatelessWidget {
   /// default. A shorter rail keeps its segments at the 48 dp tap-target
   /// floor by dropping the vertical inset (Discover's 48 dp rail).
   final EdgeInsets contentPadding;
+
+  /// Dec 2: false renders the translucent fill without a
+  /// [BackdropFilter] — for rails in scrolling content, where a live
+  /// blur would re-sample the backdrop on every scroll frame (and the
+  /// selected segment's own 180 ms fill animation sits inside the
+  /// filter). True (the default) keeps the frosted rail.
+  final bool blur;
 
   static const height = 52.0;
 
@@ -293,6 +308,7 @@ class SegmentSwitch<T> extends StatelessWidget {
       // segment needs no filter of its own: the rail's filter
       // already blurs what is behind it.
       glass: true,
+      blur: blur,
       maxSigma: LiquidGlass.pillBlurSigma,
       child: Container(
         height: railHeight,
@@ -425,6 +441,12 @@ class TogglePill extends StatelessWidget {
             widthFactor: 1,
             child: GlassChip(
               selected: selected,
+              // Dec 2: no live blur — every TogglePill sits in
+              // scrolling filter content (Discover, Live TV), and
+              // the check's AnimatedPadding animates inside the
+              // filter on selection. The translucent fill + hairline
+              // keep the frosted look.
+              blur: false,
               child: Material(
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(AppRadii.chip),

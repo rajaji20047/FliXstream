@@ -65,6 +65,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                       padding:
                           const EdgeInsets.only(top: AppSpace.md, bottom: 12),
                       child: FilterChips(
+                        blur: false,
                         chips: <FilterChipSpec>[
                           for (var i = 0; i < widget.tabs.length; i++)
                             FilterChipSpec(
@@ -106,11 +107,12 @@ class _CollectionScreenState extends State<CollectionScreen> {
               // not a logo is shown.
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: first.title,
                 subtitle:
                     first.kicker.isEmpty ? null : first.kicker.toUpperCase(),
                 leading: Navigator.of(context).canPop()
-                    ? const GlassBackButton(size: 40)
+                    ? const GlassBackButton(size: 40, blur: false)
                     : const SizedBox.square(dimension: 48),
                 trailing: logo == null
                     ? null

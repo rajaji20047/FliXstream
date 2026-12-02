@@ -29,9 +29,16 @@ class FilterChipSpec {
 /// Home's filter row: pills that fill with ink when selected, the way the
 /// TV lights its focused chip.
 class FilterChips extends StatelessWidget {
-  const FilterChips({required this.chips, super.key});
+  const FilterChips({required this.chips, this.blur = true, super.key});
 
   final List<FilterChipSpec> chips;
+
+  /// Dec 2: false renders the translucent fill without a
+  /// [BackdropFilter] — the row is pinned over scrolling content
+  /// (Home's hero, New & Hot, search results, Live TV), so a live
+  /// blur would re-sample the backdrop on every scroll frame. True
+  /// (the default) keeps the frosted chips.
+  final bool blur;
 
   /// The row's height: the pill's own 34 dp inside a 48 dp target.
   static const height = 48.0;
@@ -47,7 +54,7 @@ class FilterChips extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: gutter),
         itemCount: chips.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpace.sm),
-        itemBuilder: (context, index) => ChoicePill(spec: chips[index]),
+        itemBuilder: (context, index) => ChoicePill(spec: chips[index], blur: blur),
       ),
     );
   }
@@ -63,9 +70,14 @@ class FilterChips extends StatelessWidget {
 /// therefore carries its own [FilterChips.pillHeight] and centres the row
 /// inside it, so the text sits in the middle of the pill at any text size.
 class ChoicePill extends StatelessWidget {
-  const ChoicePill({required this.spec, super.key});
+  const ChoicePill({required this.spec, this.blur = true, super.key});
 
   final FilterChipSpec spec;
+
+  /// Dec 2: false renders the translucent fill without a
+  /// [BackdropFilter] — for pills in scrolling content. True (the
+  /// default) keeps the frosted pill.
+  final bool blur;
 
   void _tap() {
     HapticFeedback.selectionClick();
@@ -100,6 +112,7 @@ class ChoicePill extends StatelessWidget {
               height: FilterChips.pillHeight,
               child: GlassChip(
                 selected: selected,
+                blur: blur,
                 child: SizedBox(
                   height: FilterChips.pillHeight,
                   child: Material(

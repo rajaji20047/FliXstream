@@ -185,6 +185,7 @@ class EpisodeRow extends StatelessWidget {
                   // 48 dp tap floor itself.
                   GlassRoundButton(
                     glass: true,
+                    blur: false,
                     tooltip: tr('download_episode'),
                     icon: PhosphorIcons.downloadSimple(),
                     size: 40,

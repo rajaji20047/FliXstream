@@ -439,7 +439,7 @@ class _PlayerSettingsState extends State<PlayerSettings>
               child: GlassHeaderRow(
                 title: tr('player_settings'),
                 leading: Navigator.of(context).canPop()
-                    ? const GlassBackButton(size: 40)
+                    ? const GlassBackButton(size: 40, blur: false)
                     : const SizedBox.square(dimension: 48),
               ),
             ),

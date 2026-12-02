@@ -148,11 +148,9 @@ Future<DevicePresentation> appInitialize({
     await wp.initialize().timeout(const Duration(seconds: 15));
   } catch (_) {}
   await appDependencyProvider.getFlixQuestLogo();
-  await appDependencyProvider.getOccasionalTheme(preserveSelection: true);
   await appDependencyProvider.getAmbientMode();
   await appDependencyProvider.getFQUrl();
   await appDependencyProvider.getTmdbProxy();
-  await appDependencyProvider.getUpdateConfiguration();
 
   return devicePresentation;
 }

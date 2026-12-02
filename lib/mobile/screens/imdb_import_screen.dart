@@ -161,7 +161,7 @@ class _ImdbImportScreenState extends State<ImdbImportScreen> {
       appBar: AppBar(
         title: Text(tr('import_tmdb_list')),
         // Beta90 item 10: glass circle back button, not the bare default.
-        leading: const GlassBackButton(size: 40),
+        leading: const GlassBackButton(size: 40, blur: false),
       ),
       body: Stack(
         children: [

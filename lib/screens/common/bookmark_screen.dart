@@ -55,6 +55,7 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: gutter + 16),
                     child: SegmentSwitch<int>(
+                      blur: false,
                       selected: _selectedKind,
                       onChanged: (value) =>
                           setState(() => _selectedKind = value),
@@ -97,10 +98,11 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
               // its own pill. The circles are 40 dp (was 48).
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: tr('bookmarks'),
                 leading: widget.embedded || !Navigator.of(context).canPop()
                     ? const SizedBox.square(dimension: 48)
-                    : const GlassBackButton(size: 40),
+                    : const GlassBackButton(size: 40, blur: false),
               ),
             ),
           ],

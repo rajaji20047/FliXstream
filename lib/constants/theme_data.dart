@@ -1,7 +1,6 @@
 // ignore_for_file: unnecessary_const, prefer_const_constructors
 import 'package:flixquest/constants/app_theme_mode.dart';
 import 'package:flixquest/models/app_colors.dart';
-import 'package:flixquest/models/occasional_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'loading_colors.dart';
@@ -529,16 +528,6 @@ class Styles {
       required BuildContext context,
       required AppColor appColor,
       bool compactCorners = false,
-      // Accepted for call-site compatibility but intentionally NOT applied
-      // to colors: the design rule is that a seasonal theme never owns
-      // backgrounds or colors — Light stays light, Dark stays the
-      // brand dark, AMOLED stays true black, whatever season is active.
-      // That is what used to defeat AMOLED: the seasonal background and
-      // scheme replaced the lights-out black while a season was active.
-      // The seasonal logo is applied separately (effectiveLogoUrl); the
-      // seasonal effects overlay is removed. Ambient mode is separate
-      // from seasons and still tints, as before.
-      OccasionalTheme? occasionalTheme,
       Color? ambientColor}) {
     // 'system' follows the device: dark system -> dark theme, light system
     // -> light theme, never AMOLED. Prefer a MediaQuery brightness when

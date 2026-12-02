@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// The single source of truth for loading-state colors in the app.
 ///
 /// Keep these values independent from the generated accent [ColorScheme]. That
-/// prevents dynamic/occasional themes from turning neutral loading surfaces
+/// prevents dynamic themes from turning neutral loading surfaces
 /// into high-contrast or saturated flashes.
 @immutable
 class AppLoadingColors extends ThemeExtension<AppLoadingColors> {

@@ -292,6 +292,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 240),
                           child: SegmentSwitch<MediaKind>(
+                            blur: false,
                             railHeight: 48,
                             // No vertical inset: the segments stay 48 dp
                             // tall, the tap-target floor, on the rail.
@@ -495,6 +496,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       height: 56,
                       child: GlassHeaderRow(
                         glass: true,
+                        blur: false,
                         title: tr('browse_with_filters'),
                         titleHeight: 56,
                         titleFontSize: 20,
@@ -509,6 +511,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             alignment: Alignment.centerRight,
                             child: changed
                                 ? GlassChip(
+                            blur: false,
                             child: Material(
                               color: Colors.transparent,
                               borderRadius: BorderRadius.circular(999),
@@ -870,6 +873,7 @@ class _ActiveFilters extends StatelessWidget {
               onTap: remove,
               child: Center(
                 child: GlassChip(
+                  blur: false,
                   child: Material(
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadii.chip),
@@ -996,6 +1000,7 @@ class _SortGrid extends StatelessWidget {
                   button: true,
                   selected: i == selected,
                   child: GlassChip(
+                    blur: false,
                     selected: i == selected,
                     child: Material(
                       color: Colors.transparent,
@@ -1289,6 +1294,7 @@ class _ServiceTile extends StatelessWidget {
             children: <Widget>[
               Positioned.fill(
                 child: GlassChip(
+                  blur: false,
                   selected: selected,
                   child: Material(
                     color: Colors.transparent,
@@ -1464,6 +1470,7 @@ class _ShowResultsBar extends StatelessWidget {
               // Beta115: the "Show titles" pill is frosted at the
               // pill standard when the toggle is on.
               glass: true,
+              blur: false,
               maxSigma: LiquidGlass.pillBlurSigma,
               child: Material(
                 color: Colors.transparent,

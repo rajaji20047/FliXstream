@@ -152,6 +152,7 @@ class _WellnessScreenState extends State<WellnessScreen> {
                         );
                         final share = PillButton(
                           glass: true,
+                          blur: false,
                           busy: _sharing,
                           onPressed: () => _openShareRecap(wellness),
                           icon: PhosphorIcons.shareNetwork(),
@@ -351,12 +352,14 @@ class _WellnessScreenState extends State<WellnessScreen> {
               // left-aligned PageAppBar title with a bare back arrow.
               child: GlassHeaderRow(
                 glass: true,
+                blur: false,
                 title: tr('ins_title'),
                 leading: Navigator.of(context).canPop()
                     ? const GlassBackButton(size: 40)
                     : const SizedBox.square(dimension: 48),
                 trailing: GlassRoundButton(
                   glass: true,
+                  blur: false,
                   size: 40,
                   tooltip: tr('ins_options'),
                   icon: PhosphorIcons.dotsThreeVertical(),
@@ -1215,6 +1218,7 @@ class _RangePicker extends StatelessWidget {
     // control (Bookmarks); its fill is the shared solid accent
     // (beta114 item 2), so it reads as the round pills do.
     return SegmentSwitch<WellnessRange>(
+      blur: false,
       selected: selected,
       onChanged: onSelected,
       segments: <Segment<WellnessRange>>[
@@ -1788,6 +1792,7 @@ class _RecapShelf extends StatelessWidget {
                 const SizedBox(height: 16),
                 PillButton(
                   glass: true,
+                  blur: false,
                   primary: true,
                   onPressed: featuredInsights.isEmpty
                       ? null
@@ -2342,6 +2347,7 @@ class _HistoryRow extends StatelessWidget {
         ),
         GlassRoundButton(
           glass: true,
+          blur: false,
           size: 40,
           iconSize: 18,
           iconColor: colors.onSurfaceVariant,
@@ -2783,6 +2789,7 @@ class _BucketCallout extends StatelessWidget {
                   ),
                   GlassRoundButton(
                     glass: true,
+                    blur: false,
                     size: 36,
                     iconSize: 16,
                     tooltip: tr('ins_clear_selection'),
@@ -3453,6 +3460,7 @@ class _GuestMergeCard extends StatelessWidget {
             children: [
               PillButton(
                 glass: true,
+                blur: false,
                 primary: true,
                 icon: PhosphorIcons.gitMerge(),
                 label: tr('ins_guest_merge'),
@@ -3460,6 +3468,7 @@ class _GuestMergeCard extends StatelessWidget {
               ),
               PillButton(
                 glass: true,
+                blur: false,
                 label: tr('ins_guest_keep'),
                 onPressed: provider.dismissGuestMerge,
               ),

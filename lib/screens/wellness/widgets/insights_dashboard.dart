@@ -535,6 +535,7 @@ class _InsightsRankedPanelState extends State<InsightsRankedPanel> {
             const SizedBox(height: 16),
             PillButton(
               glass: true,
+              blur: false,
               label: _expanded
                   ? tr('ins_show_less')
                   : tr('ins_show_all',

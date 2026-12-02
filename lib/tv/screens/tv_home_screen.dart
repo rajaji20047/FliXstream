@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 
 import '../../catalog/home_feed_controller.dart' show RegionalLanguage;
 import '../../provider/app_dependency_provider.dart';
-import '../../screens/common/update_screen.dart';
 import '../../provider/recently_watched_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../app/tv_design.dart';
@@ -85,13 +84,7 @@ class _TvHomeScreenState extends State<TvHomeScreen> {
     Localizations.localeOf(context);
     // Home is full bleed: only the browse view's artwork reaches the edges.
     final insets = TvShellInsets.of(context);
-    return Column(children: [
-      Padding(
-        padding: insets.copyWith(bottom: 0),
-        child: const UpdateBottom(television: true),
-      ),
-      Expanded(child: _buildFeed(context, insets)),
-    ]);
+    return _buildFeed(context, insets);
   }
 
   Widget _buildFeed(BuildContext context, EdgeInsets insets) {

@@ -2,7 +2,6 @@ import 'package:better_player_plus/better_player_plus.dart';
 import 'package:flixquest/constants/theme_data.dart';
 import 'package:flixquest/design/app_tokens.dart';
 import 'package:flixquest/models/app_colors.dart';
-import 'package:flixquest/models/occasional_theme.dart';
 import 'package:flixquest/screens/common/player/player_feedback_ui.dart';
 import 'package:flixquest/screens/common/player/player_sheet_ui.dart';
 import 'package:flixquest/widgets/liquid_glass.dart';
@@ -52,7 +51,6 @@ void main() {
     'light',
     'amoled',
     'custom',
-    'seasonal',
     'ambient'
   ]) {
     testWidgets('$mode player sheets retain the app palette and snackbar',
@@ -72,14 +70,6 @@ void main() {
             index:
                 mode == 'custom' ? AppColor.customIndex : AppColor.defaultIndex,
           ),
-          occasionalTheme: mode == 'seasonal'
-              ? OccasionalTheme.fromJson({
-                  'id': 'custom_launch',
-                  'enabled': true,
-                  'colors': ['#7B1FA2', '#00897B'],
-                  'background': {'dark': '#191221'},
-                })
-              : null,
           ambientColor: mode == 'ambient' ? Colors.blue : null,
         );
         return const SizedBox();
