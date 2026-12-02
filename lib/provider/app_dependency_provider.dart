@@ -43,18 +43,30 @@ class AppDependencyProvider extends ChangeNotifier {
   }
 
   String _flixquestAPIUrl = flixquestApiUrl;
-  String get configuredFlixquestAPIURL => _flixquestAPIUrl.trim().isNotEmpty
-      ? _flixquestAPIUrl.trim()
-      : flixquestApiUrl;
+  // Dev's own scraper host (from the original APK). With no URL configured
+  // at all, the providers list is empty and no stream servers appear. The
+  // host is quota-limited right now (HTTP 429), but it recovers on its own
+  // when the quota resets — so it stays the built-in default.
+  static const _defaultScraperApiUrl =
+      'https://jiofix.aadilsamjeed.workers.dev';
+
+  String get configuredFlixquestAPIURL {
+    final configured = _flixquestAPIUrl.trim().isNotEmpty
+        ? _flixquestAPIUrl.trim()
+        : flixquestApiUrl.trim();
+    return configured.isNotEmpty ? configured : _defaultScraperApiUrl;
+  }
+
   String get flixquestAPIURLV2 => configuredFlixquestAPIURL;
 
   String get flixquestAPIURL {
     if (_flixquestApiInstances.isNotEmpty) {
       return _pickFlixquestApiInstance();
     }
-    return _flixquestAPIUrl.trim().isNotEmpty
+    final configured = _flixquestAPIUrl.trim().isNotEmpty
         ? _flixquestAPIUrl.trim()
-        : flixquestApiUrl;
+        : flixquestApiUrl.trim();
+    return configured.isNotEmpty ? configured : _defaultScraperApiUrl;
   }
 
   String _flixQuestLogo = 'default';
