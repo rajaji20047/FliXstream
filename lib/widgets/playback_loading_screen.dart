@@ -14,20 +14,12 @@ import '../functions/function.dart';
 import '../models/provider_load_state.dart';
 import '../provider/app_dependency_provider.dart';
 import '../provider/settings_provider.dart';
-import 'hosted_ads_banner.dart';
 import 'liquid_glass.dart';
 import 'provider_loading_widget.dart';
 
 /// Landscape screens at least this wide (TV at 960, landscape phones and
 /// tablets) put the title over full-bleed artwork instead of beneath it.
 const _wideMinWidth = 560.0;
-
-/// Below this, the wide layout has no room for the ad column beside the race
-/// and stacks it underneath instead.
-const _adsBesideMinWidth = 760.0;
-
-/// The ad column's width: a medium rectangle and its pass button.
-const _adsWidth = 300.0;
 
 /// The hand-off between a title page and its player.
 ///
@@ -42,7 +34,6 @@ class PlaybackLoadingScreen extends StatelessWidget {
     this.subtitle,
     this.backdropPath,
     this.posterPath,
-    this.adsBuilder,
     super.key,
   });
 
@@ -52,11 +43,6 @@ class PlaybackLoadingScreen extends StatelessWidget {
   final String? posterPath;
   final List<ProviderLoadState> providers;
   final int currentProviderIndex;
-
-  /// Replaces the live ad slot; layout tests use it so the screen never
-  /// fires a real ads request while its arrangement is under test. The
-  /// season and episode screens take the same shape of override.
-  final WidgetBuilder? adsBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +64,6 @@ class PlaybackLoadingScreen extends StatelessWidget {
       providers: providers,
       currentIndex: currentProviderIndex,
     );
-    final ads = adsBuilder?.call(context) ?? const _LoadingAds();
 
     return Scaffold(
       backgroundColor: palette.page,
@@ -120,14 +105,12 @@ class PlaybackLoadingScreen extends StatelessWidget {
                               title: title,
                               subtitle: subtitle,
                               race: race,
-                              ads: ads,
                             )
                           : _PortraitLoadingLayout(
                               title: title,
                               subtitle: subtitle,
                               artworkClearance: artworkClearance,
                               race: race,
-                              ads: ads,
                             ),
                     ),
                   );
@@ -184,14 +167,12 @@ class _PortraitLoadingLayout extends StatelessWidget {
     required this.subtitle,
     required this.artworkClearance,
     required this.race,
-    required this.ads,
   });
 
   final String title;
   final String? subtitle;
   final double artworkClearance;
   final Widget race;
-  final Widget ads;
 
   @override
   Widget build(BuildContext context) {
@@ -202,8 +183,6 @@ class _PortraitLoadingLayout extends StatelessWidget {
         _TitleBlock(title: title, subtitle: subtitle, wide: false),
         const SizedBox(height: AppSpace.xxl),
         race,
-        const SizedBox(height: AppSpace.xxxl),
-        Center(child: ads),
       ],
     );
   }
@@ -214,50 +193,31 @@ class _WideLoadingLayout extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.race,
-    required this.ads,
   });
 
   final String title;
   final String? subtitle;
   final Widget race;
-  final Widget ads;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final adsBeside = constraints.maxWidth >= _adsBesideMinWidth;
-        final details = Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _TitleBlock(title: title, subtitle: subtitle, wide: true),
-                const SizedBox(height: AppSpace.xxl),
-                race,
-                if (!adsBeside) ...<Widget>[
-                  const SizedBox(height: AppSpace.xxl),
-                  ads,
-                ],
-              ],
-            ),
+    return Align(
+      alignment: Alignment.center,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _TitleBlock(title: title, subtitle: subtitle, wide: true),
+              const SizedBox(height: AppSpace.xxl),
+              race,
+            ],
           ),
-        );
-        if (!adsBeside) {
-          return Align(alignment: Alignment.center, child: details);
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Expanded(child: details),
-            const SizedBox(width: 40),
-            SizedBox(width: _adsWidth, child: ads),
-          ],
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -304,16 +264,6 @@ class _TitleBlock extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A medium rectangle. The viewer is waiting anyway, so it earns a viewable
-/// impression on every play without delaying it.
-class _LoadingAds extends StatelessWidget {
-  const _LoadingAds();
-
-  @override
-  Widget build(BuildContext context) =>
-      const BannerAdSlot(placement: 'stream_loading');
 }
 
 class _PlaybackArtwork extends StatelessWidget {

@@ -189,7 +189,6 @@ void main() {
                   source: source,
                   now: () => DateTime(2026, 9, 27),
                   showTitleLogos: showTitleLogos,
-                  adBuilder: (_) => const Text('AD_SLOT'),
                 ),
               ),
             ),

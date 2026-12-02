@@ -27,7 +27,6 @@ import 'services/named_lists_sync_service.dart';
 import 'services/recently_watched_sync_service.dart';
 import 'services/media_link_navigation_service.dart';
 import 'services/device_presentation_service.dart';
-import 'services/start_io_ads_service.dart';
 import 'services/home_widget_navigation_service.dart';
 import 'singleton/sharedpreferences_singleton.dart';
 import 'tv/platform/device_presentation.dart';
@@ -168,8 +167,6 @@ Future<DevicePresentation> appInitialize({
   DevicePresentationService.instance.isTelevision =
       settingsProvider.appMode.resolve(devicePresentation) ==
           DevicePresentation.television;
-  StartIoAdsService.instance
-      .setTelevision(DevicePresentationService.instance.isTelevision);
   try {
     await clearVideoPlaybackCache().timeout(const Duration(seconds: 10));
   } catch (_) {}

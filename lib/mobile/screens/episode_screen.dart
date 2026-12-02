@@ -30,8 +30,6 @@ import '../widgets/media_art.dart';
 import '../widgets/page_kit.dart' show ReadableWidth;
 import '../widgets/section_header.dart';
 import 'credits_screen.dart';
-import '../../widgets/hosted_ads_banner.dart' show HostedBannerVariant;
-import 'home_screen.dart' show HomeAdSlot;
 
 /// An episode's page: its still, its name and facts, Play (or Resume) and
 /// Download, the synopsis and who made it, the rest of its season to move
@@ -44,7 +42,6 @@ class EpisodeScreen extends StatefulWidget {
     this.seasons,
     this.source,
     this.history,
-    this.adBuilder,
     this.now,
     super.key,
   });
@@ -64,7 +61,6 @@ class EpisodeScreen extends StatefulWidget {
 
   /// What the viewer has watched; the recently watched store by default.
   final WatchHistory? history;
-  final WidgetBuilder? adBuilder;
   final DateTime Function()? now;
 
   @override
@@ -271,13 +267,6 @@ class _EpisodeScreenState extends State<EpisodeScreen>
           ),
           SliverToBoxAdapter(
               child: ReadableWidth(child: _summary(context, title, history))),
-          SliverToBoxAdapter(
-            child: widget.adBuilder?.call(context) ??
-                HomeAdSlot(
-                  placement: 'episode_detail',
-                  variant: HostedBannerVariant.tall,
-                ),
-          ),
           SliverToBoxAdapter(
               child: ReadableWidth(child: _seasonRow(context, history))),
           SliverToBoxAdapter(

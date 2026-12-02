@@ -6,7 +6,6 @@ import '../../catalog/media_item.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../design/skeleton.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../../widgets/liquid_glass.dart';
 import '../widgets/filter_chips.dart';
 import '../widgets/pill_button.dart';
@@ -206,12 +205,6 @@ class _CollectionGridState extends State<_CollectionGrid> {
       onNotification: _onScroll,
       child: CustomScrollView(
         slivers: <Widget>[
-          if (widget.collection.adPlacement case final placement?)
-            SliverToBoxAdapter(
-              child: RemoteHostedAdsBanner(
-                placement: placement,
-              ),
-            ),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(gutter, AppSpace.sm, gutter, 0),
             sliver: SliverGrid.builder(

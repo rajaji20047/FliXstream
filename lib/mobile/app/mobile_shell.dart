@@ -8,7 +8,6 @@ import '../../constants/app_constants.dart';
 import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../provider/settings_provider.dart';
-import '../../services/adsterra_playback_ads_service.dart';
 import '../../services/app_session_state_store.dart';
 import '../../services/firebase_analytics_service.dart';
 import '../screens/discover_screen.dart';
@@ -90,9 +89,6 @@ class _MobileShellState extends State<MobileShell> with RestorationMixin {
       // (static tab id, never a title).
       unawaited(
           FirebaseAnalyticsService.instance.logScreenView(_tabs.current.id));
-      // A player-exit popup owed by a session closed from the player.
-      unawaited(AdsterraPlaybackAdsService.instance
-          .showOwedPlayerExitOnLaunch(context));
     });
   }
 

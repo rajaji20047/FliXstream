@@ -1,4 +1,3 @@
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -135,16 +134,11 @@ abstract final class MobilePlayback {
     int? elapsed,
     bool Function()? onReady,
   }) async {
-    // The host must be current before presenting a before-loader ad.
     // Settings and dependencies are read before the first await, so the
     // details fetch below never holds a context across an async gap.
     if (onReady?.call() == false) return;
     final settings = context.read<SettingsProvider>();
     final dependencies = context.read<AppDependencyProvider>();
-    if (!await AdsterraPlaybackAdsService.instance.beforeLoader(context) ||
-        !context.mounted) {
-      return;
-    }
     final movie = item.movie;
     debugPrint(
       '[MovieRecommendationsDebug][MOBILE_PLAYBACK_PLAY] '
@@ -231,10 +225,6 @@ abstract final class MobilePlayback {
       );
       if (choice == null || !context.mounted) return;
       if (onReady?.call() == false) return;
-      if (!await AdsterraPlaybackAdsService.instance.beforeLoader(context) ||
-          !context.mounted) {
-        return;
-      }
       final episode = choice.episode;
       // Same gap as the movie path above: the series details are already
       // loaded here, so their countries and languages ride along. Genre

@@ -1,5 +1,3 @@
-import 'package:flixquest/models/adsterra_playback_ads_config.dart';
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
 // ignore_for_file: use_build_context_synchronously
 import 'dart:async';
 import 'package:flixquest/functions/function.dart';
@@ -47,17 +45,12 @@ class TVVideoLoader extends StatefulWidget {
       required this.download,
       this.useTvPlayer = false,
       this.onTvPlayerExit,
-      this.adStage = PlaybackAdStage.streamFound,
       super.key});
 
   final TVStreamMetadata metadata;
   final bool download;
   final bool useTvPlayer;
   final VoidCallback? onTvPlayerExit;
-
-  /// The popup once a source is found: [PlaybackAdStage.episodeSwitch] or
-  /// [PlaybackAdStage.movieSwitch] when the player itself started this load.
-  final PlaybackAdStage adStage;
 
   @override
   State<TVVideoLoader> createState() => _TVVideoLoaderState();
@@ -83,7 +76,6 @@ class _TVVideoLoaderState extends State<TVVideoLoader> {
   String? _stickyProviderCodeName;
   String _scraperApiUrl = '';
   final Map<String, int?> _streamSizeCacheByToken = {};
-  PlaybackAdPreload? _adPreload;
 
   Map<String, String> videos = {};
   List<BetterPlayerSubtitlesSource> subs = [];
@@ -101,22 +93,7 @@ class _TVVideoLoaderState extends State<TVVideoLoader> {
 
   Future<void> _startPlayback() async {
     if (!mounted) return;
-    if (!mounted) return;
-    _adPreload = AdsterraPlaybackAdsService.instance.preloadStreamFound(context,
-        download: widget.download,
-        television: widget.useTvPlayer,
-        stage: widget.adStage);
-    try {
-      await loadVideo();
-    } finally {
-      _adPreload?.dispose();
-    }
-  }
-
-  @override
-  void dispose() {
-    _adPreload?.dispose();
-    super.dispose();
+    await loadVideo();
   }
 
   Future<void> _loadProviders() async {
@@ -282,16 +259,6 @@ class _TVVideoLoaderState extends State<TVVideoLoader> {
         );
       }
 
-      if (selection != null) {
-        if (!await AdsterraPlaybackAdsService.instance.streamFound(context,
-                download: widget.download,
-                television: widget.useTvPlayer,
-                preload: _adPreload,
-                stage: widget.adStage) ||
-            !mounted) {
-          return;
-        }
-      }
       final firstWorkingProviderCode = selection?.provider.codeName;
       if (selection != null) {
         _showSelectedProvider(selection.provider);
@@ -511,7 +478,6 @@ class _TVVideoLoaderState extends State<TVVideoLoader> {
     final download = widget.download;
     final useTvPlayer = widget.useTvPlayer;
     final onTvPlayerExit = widget.onTvPlayerExit;
-    final adStage = widget.adStage;
     navigator.pop();
     ReportErrorWidget.show(
       navigator.context,
@@ -523,7 +489,6 @@ class _TVVideoLoaderState extends State<TVVideoLoader> {
             download: download,
             useTvPlayer: useTvPlayer,
             onTvPlayerExit: onTvPlayerExit,
-            adStage: adStage,
           ),
         ),
       ),
@@ -648,7 +613,6 @@ class _TVVideoLoaderState extends State<TVVideoLoader> {
         quality: quality,
       );
       if (mounted) {
-        AdsterraPlaybackAdsService.instance.afterDownloadQueued(context);
         Navigator.pop(context, true);
       }
     } catch (error) {

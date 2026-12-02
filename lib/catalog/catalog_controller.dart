@@ -77,14 +77,10 @@ class MediaCollection {
     required this.kicker,
     required this.loadPage,
     this.logoAsset,
-    this.adPlacement,
   });
 
   final String id;
   final String title;
-
-  /// The hosted ad placement the collection's page reports, if it shows one.
-  final String? adPlacement;
 
   /// What kind of collection it is, shown above the title.
   final String kicker;
@@ -332,13 +328,11 @@ class CatalogController {
     required String kicker,
     required SettingsProvider settings,
     required AppDependencyProvider dependencies,
-    String? adPlacement,
   }) {
     return MediaCollection(
       id: id,
       title: title,
       kicker: kicker,
-      adPlacement: adPlacement,
       loadPage: (page) => _fetchPage(page, () {
         final uri = Uri.parse(url);
         return _fetch(

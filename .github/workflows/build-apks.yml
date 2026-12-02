@@ -1,0 +1,78 @@
+name: Build APKs
+
+# Builds both ARM APKs (arm64-v8a + armeabi-v7a, split per ABI) on every
+# push to main, or manually from Actions. The arm64 APK carries only
+# arm64 libs; the 32-bit APK only 32-bit libs. No universal/fat APK.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build arm APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # pubspec uses a path dep on a sibling checkout of the custom
+      # better_player fork (see README "Custom better_player Package").
+      - name: Clone custom better_player
+        run: git clone https://github.com/BeamlakAschalew/flixquest-betterplayer.git ../flixquest-betterplayer
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Pinned to the version in .fvmrc (3.35.7), the version this code was
+      # built and tested against.
+      - name: Set up Flutter 3.35.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+
+      # AppSecrets is @Envied(requireEnvFile: true): build_runner needs a
+      # .env file or codegen fails. DOTENV_CONTENT (secret) holds the real
+      # keys when set; otherwise blank keys are used and runtime keys come
+      # from Firebase Remote Config where the app supports it.
+      - name: Write .env
+        run: |
+          if [ -n "${{ secrets.DOTENV_CONTENT }}" ]; then
+            printf '%s' "${{ secrets.DOTENV_CONTENT }}" > .env
+          else
+            printf 'TMDB_API_KEY=\nMIXPANEL_API_KEY=\nFLIXQUEST_API_URL=\nLARAVEL_API_URL=\nONESIGNAL_APP_ID=\n' > .env
+          fi
+
+      # Release signing reuses the fork keystore (alias flixtended) already
+      # used for the no-ads APK, so workflow builds update over it.
+      - name: Decode release keystore
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/flixstream-release.keystore
+          cat > android/key.properties <<EOF
+          storeFile=flixstream-release.keystore
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          EOF
+
+      - name: Pub get + codegen
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build both arm APKs
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+        env:
+          ORG_GRADLE_PROJECT_flixtendedExcludeX86_64: 'true'
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: flixstream-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error

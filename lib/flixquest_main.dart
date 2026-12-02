@@ -99,7 +99,7 @@ class _FlixQuestState extends State<FlixQuest>
       if (mounted) await requestNotificationPermissions();
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PlaybackAdConfig] initialization failed: $error');
+        debugPrint('[RemoteConfig] initialization failed: $error');
       }
       // The persisted app configuration remains usable while Firebase is
       // temporarily unavailable.
@@ -110,7 +110,7 @@ class _FlixQuestState extends State<FlixQuest>
         _onRemoteConfigUpdated,
         onError: (Object error) {
           if (kDebugMode) {
-            debugPrint('[PlaybackAdConfig] real-time update error: $error');
+            debugPrint('[RemoteConfig] real-time update error: $error');
           }
         },
       );
@@ -125,14 +125,14 @@ class _FlixQuestState extends State<FlixQuest>
       final activated = await rc.fetchAndActivate();
       fetched = rc.lastFetchStatus == RemoteConfigFetchStatus.success;
       if (kDebugMode) {
-        debugPrint('[PlaybackAdConfig] fetch '
+        debugPrint('[RemoteConfig] fetch '
             'status=${rc.lastFetchStatus.name} '
             'lastFetch=${rc.lastFetchTime.toUtc().toIso8601String()} '
             'activated=$activated');
       }
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PlaybackAdConfig] fetch failed: $error; '
+        debugPrint('[RemoteConfig] fetch failed: $error; '
             'using previously activated/default values');
       }
       // Cached/default values still provide a safe startup when offline.
@@ -152,7 +152,7 @@ class _FlixQuestState extends State<FlixQuest>
       final rc = _remoteConfig;
       final activated = await rc?.activate() ?? false;
       if (kDebugMode && rc != null) {
-        debugPrint('[PlaybackAdConfig] real-time update '
+        debugPrint('[RemoteConfig] real-time update '
             'keys=${update.updatedKeys.join(',')} activated=$activated');
       }
       if (mounted) {
@@ -164,7 +164,7 @@ class _FlixQuestState extends State<FlixQuest>
       }
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PlaybackAdConfig] real-time activation failed: $error');
+        debugPrint('[RemoteConfig] real-time activation failed: $error');
       }
       // Keep the last successfully activated configuration.
     }
@@ -186,7 +186,7 @@ class _FlixQuestState extends State<FlixQuest>
       await _configRefresh?.refresh();
     } catch (error) {
       if (kDebugMode) {
-        debugPrint('[PlaybackAdConfig] reload refresh failed: $error');
+        debugPrint('[RemoteConfig] reload refresh failed: $error');
       }
     }
   }

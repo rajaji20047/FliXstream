@@ -15,8 +15,7 @@ class StreamFeedbackAnswer {
   final String issue;
 }
 
-/// Captures the surviving navigator before the player is disposed. Ads finish
-/// first; navigating elsewhere while they run cancels the pending prompt.
+/// Captures the surviving navigator before the player is disposed.
 void scheduleStreamFeedbackAfterExit(
   BuildContext playerContext, {
   required StreamFeedbackMeasurement measurement,

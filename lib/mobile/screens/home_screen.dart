@@ -23,7 +23,6 @@ import '../../services/ambient_theme_service.dart';
 import '../../widgets/app_logo.dart';
 import '../../widgets/common_widgets.dart'
     show AppStreamingService, appStreamingServices;
-import '../../widgets/hosted_ads_banner.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/santa_hat.dart';
 import '../app/mobile_tabs.dart';
@@ -264,15 +263,13 @@ class _HomeScreenState extends State<HomeScreen>
 
   MediaCollection _translated(
     MediaCollection collection,
-    String kicker, {
-    String? adPlacement,
-  }) =>
+    String kicker,
+  ) =>
       MediaCollection(
         id: collection.id,
         title: collection.title,
         kicker: kicker.toUpperCase(),
         logoAsset: collection.logoAsset,
-        adPlacement: adPlacement ?? collection.adPlacement,
         loadPage: collection.loadPage,
       );
 
@@ -301,8 +298,6 @@ class _HomeScreenState extends State<HomeScreen>
         kicker: tr(kind == MediaKind.movie ? 'movies' : 'series').toUpperCase(),
         settings: settings,
         dependencies: dependencies,
-        // The placements of the old Movies and Series list pages.
-        adPlacement: kind == MediaKind.movie ? 'movie_list' : 'tv_list',
       ),
     );
   }
@@ -328,10 +323,6 @@ class _HomeScreenState extends State<HomeScreen>
                     dependencies: dependencies,
                   ),
                   tr('streaming_services'),
-                  // The placements of the old streaming service pages.
-                  adPlacement: kind == MediaKind.movie
-                      ? 'streaming_movies'
-                      : 'streaming_tv',
                 ),
               ),
           ],
@@ -823,16 +814,6 @@ List<Widget> homeRows(
         onSeeAll: () => onOpenList(kind, list, title),
       );
 
-  // One ad unit per Home tab so each tab's slots report separately.
-  final adBase = switch (filter) {
-    HomeFilter.all => 'home_all',
-    HomeFilter.movies => 'home_movies',
-    HomeFilter.series => 'home_series',
-  };
-  HomeAdSlot adSlot(String slot, {bool tall = false}) => HomeAdSlot(
-        placement: '${adBase}_$slot',
-        variant: tall ? HostedBannerVariant.tall : HostedBannerVariant.standard,
-      );
   return <Widget>[
     // The update notice is a fixed Home slot above these feed rows.
     if (heroes.isNotEmpty)
@@ -843,7 +824,6 @@ List<Widget> homeRows(
         onShown: onHeroShown,
       ),
     // Directly below the hero.
-    adSlot('hero'),
     if (shownContinue.isNotEmpty) ...<Widget>[
       if (shownInProgress.isNotEmpty)
         ContinueRow(
@@ -867,7 +847,6 @@ List<Widget> homeRows(
           titled(kind, 'trending_movies_week', 'trending_series_week'),
           trending[kind]!,
         ),
-    adSlot('trending', tall: true),
     if (shownMyList.isNotEmpty)
       PosterRow(
         title: tr('my_list'),
@@ -952,7 +931,6 @@ List<Widget> homeRows(
         feed.of(MediaKind.movie).upcoming,
         badgeFor: (item) => _releaseBadge(context, item),
       ),
-    adSlot('genres'),
     // FlixQuest's categorized feed: a few genres at random, each laid out its
     // own way, labelled with its kind where both are on show.
     for (final category in feed.categories)
@@ -968,7 +946,7 @@ List<Widget> homeRows(
   ];
 }
 
-/// A row that may have nothing to show (an ad, the update notice): the gap
+/// A row that may have nothing to show (the update notice): the gap
 /// under it appears only when it does.
 class HomeOptionalRow extends StatelessWidget {
   const HomeOptionalRow({required this.child, super.key});
@@ -980,35 +958,8 @@ class HomeOptionalRow extends StatelessWidget {
       _GapBelowIfShown(gap: AppSpace.rowGap, child: child);
 }
 
-/// A hosted ad between Home's rows.
-class HomeAdSlot extends HomeOptionalRow {
-  HomeAdSlot({
-    required this.placement,
-    this.variant = HostedBannerVariant.standard,
-    super.key,
-  }) : super(
-          child: _HostedAd(placement: placement, variant: variant),
-        );
-
-  final String placement;
-  final HostedBannerVariant variant;
-}
-
-class _HostedAd extends StatelessWidget {
-  const _HostedAd({required this.placement, required this.variant});
-
-  final String placement;
-  final HostedBannerVariant variant;
-
-  @override
-  Widget build(BuildContext context) => RemoteHostedAdsBanner(
-        placement: placement,
-        variant: variant,
-      );
-}
-
-/// Puts [gap] under [child] only when the child takes up room, so an ad slot
-/// with no ad leaves no hole between rows.
+/// Puts [gap] under [child] only when the child takes up room, so an empty
+/// row leaves no hole between rows.
 class _GapBelowIfShown extends SingleChildRenderObjectWidget {
   const _GapBelowIfShown({required this.gap, super.child});
 

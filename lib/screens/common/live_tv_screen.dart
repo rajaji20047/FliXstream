@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +22,6 @@ import '../../services/dlhd_browser_session.dart';
 import '../../services/live_tv_journey_log.dart';
 import '../../services/live_tv_source.dart';
 import '../../services/media_link.dart';
-import '../../services/adsterra_playback_ads_service.dart';
 import '../../services/analytics_service.dart';
 import '../../services/firebase_analytics_service.dart';
 import '../../mobile/widgets/filter_chips.dart';
@@ -32,7 +30,6 @@ import '../../widgets/liquid_glass.dart';
 import '../../mobile/widgets/page_kit.dart';
 import '../../mobile/widgets/pill_button.dart';
 import 'live_player.dart';
-import '../../widgets/hosted_ads_banner.dart';
 
 enum _ChannelScope { all, favorites, recent }
 
@@ -73,7 +70,6 @@ class _ChannelListState extends State<ChannelList> {
   String? _selectedCategory;
   String? _letter;
   String? _resolvingId;
-  PlaybackAdPreload? _adPreload;
   String _query = '';
   String? _error;
   bool _loading = true;
@@ -218,7 +214,6 @@ class _ChannelListState extends State<ChannelList> {
 
   @override
   void dispose() {
-    _adPreload?.dispose();
     _highlightTimer?.cancel();
     _scrollController.dispose();
     _searchAnalyticsDebounce?.cancel();
@@ -507,8 +502,6 @@ class _ChannelListState extends State<ChannelList> {
     );
     final service = _api();
     final database = _database;
-    _adPreload =
-        AdsterraPlaybackAdsService.instance.preloadStreamFound(context);
     final stopwatch = Stopwatch()..start();
     try {
       final stream = await service.getStream(channel.id);
@@ -528,12 +521,6 @@ class _ChannelListState extends State<ChannelList> {
         source: _view.name,
       );
       if (!mounted) return;
-      // The channel works: the same stream-found popup as movies, first.
-      final proceed = await AdsterraPlaybackAdsService.instance
-          .streamFound(context, preload: _adPreload);
-      _adPreload?.dispose();
-      _adPreload = null;
-      if (!proceed || !mounted) return;
       final autoFullScreen = context.read<SettingsProvider>().defaultViewMode;
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -583,8 +570,6 @@ class _ChannelListState extends State<ChannelList> {
         );
       }
     } finally {
-      _adPreload?.dispose();
-      _adPreload = null;
       if (mounted) setState(() => _resolvingId = null);
     }
   }
@@ -864,7 +849,6 @@ class _ChannelListState extends State<ChannelList> {
             ),
           ),
           SliverToBoxAdapter(child: _buildHeader()),
-          _bannerSliver(_headerPlacement),
           if (_view == _LiveTvMode.channels)
             ..._buildChannelSlivers()
           else
@@ -877,35 +861,6 @@ class _ChannelListState extends State<ChannelList> {
         ],
       ),
     );
-  }
-
-  /// Stable placement names for centrally configured Live TV banners.
-  static const _headerPlacement = 'live_tv_top';
-  static const _listPlacements = <String>[
-    'live_tv_list_a',
-    'live_tv_list_b',
-    'live_tv_list_c',
-  ];
-
-  /// Live TV uses the larger rectangle variant by default.
-  Widget _bannerSliver(String placement) => SliverToBoxAdapter(
-        child: RemoteHostedAdsBanner(
-          placement: placement,
-          variant: HostedBannerVariant.tall,
-        ),
-      );
-
-  /// Splits [items] into [parts] near-equal slices so banners can sit between
-  /// them. Empty slices are kept so the banner positions never shift.
-  static List<List<T>> _chunk<T>(List<T> items, int parts) {
-    final size = (items.length / parts).ceil();
-    return <List<T>>[
-      for (var i = 0; i < parts; i++)
-        items.sublist(
-          math.min(i * size, items.length),
-          math.min((i + 1) * size, items.length),
-        ),
-    ];
   }
 
   void _clearSearch() {
@@ -935,11 +890,9 @@ class _ChannelListState extends State<ChannelList> {
     }
     final gutter = AppSpace.gutter(context);
 
-    // One grouped card per slice of the list: the rows of a slice share a
-    // single glass panel with hairline dividers between them (the
-    // settings-list look), and stay a lazy list. The in-list banners sit
-    // between slices, so each slice is its own card rather than the whole
-    // list being one card with the banners pushed below it.
+    // One grouped card for the list: the rows share a single glass panel
+    // with hairline dividers between them (the settings-list look), and
+    // stay a lazy list.
     Widget groupedList(List<Channel> channels) => SliverReadableWidth(
           maxWidth: 900,
           slivers: <Widget>[
@@ -970,14 +923,8 @@ class _ChannelListState extends State<ChannelList> {
           ],
         );
 
-    // The header banner sits above; these three break the list up.
-    final chunks = _chunk(visible, _listPlacements.length + 1);
     return <Widget>[
-      groupedList(chunks[0]),
-      for (var i = 0; i < _listPlacements.length; i++) ...<Widget>[
-        _bannerSliver(_listPlacements[i]),
-        groupedList(chunks[i + 1]),
-      ],
+      groupedList(visible),
     ];
   }
 
@@ -1005,10 +952,7 @@ class _ChannelListState extends State<ChannelList> {
     }
     final gutter = AppSpace.gutter(context);
     final palette = AppPalette.of(context);
-    // The header banner sits above; spread the rest after the first
-    // sections, then append any slots the schedule is too short to reach.
     final slivers = <Widget>[];
-    var banner = 0;
     for (final section in sections) {
       slivers.add(SliverReadableWidth(maxWidth: 900, slivers: <Widget>[
         SliverToBoxAdapter(
@@ -1038,14 +982,6 @@ class _ChannelListState extends State<ChannelList> {
           ),
         ),
       ]));
-      if (banner < _listPlacements.length) {
-        slivers.add(_bannerSliver(_listPlacements[banner]));
-      }
-      banner++;
-    }
-    while (banner < _listPlacements.length) {
-      slivers.add(_bannerSliver(_listPlacements[banner]));
-      banner++;
     }
     return slivers;
   }

@@ -1,4 +1,3 @@
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
@@ -51,8 +50,6 @@ import '../widgets/pill_button.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/section_header.dart';
 import 'episode_screen.dart';
-import '../../widgets/hosted_ads_banner.dart' show HostedBannerVariant;
-import 'home_screen.dart' show HomeAdSlot;
 import 'season_screen.dart';
 
 enum DetailsTab { moreLikeThis, trailers, about }
@@ -66,7 +63,6 @@ class TitleDetailsScreen extends StatefulWidget {
     this.source,
     this.history,
     this.showTitleLogos = true,
-    this.adBuilder,
     this.now,
     super.key,
   });
@@ -79,7 +75,6 @@ class TitleDetailsScreen extends StatefulWidget {
   /// What the viewer has watched; the recently watched store by default.
   final WatchHistory? history;
   final bool showTitleLogos;
-  final WidgetBuilder? adBuilder;
   final DateTime Function()? now;
 
   @override
@@ -378,11 +373,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
       languages: insights.languages,
       countries: insights.countries,
     );
-    if (!await AdsterraPlaybackAdsService.instance
-            .beforeLoader(context, download: download) ||
-        !mounted) {
-      return;
-    }
     final queued = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => MovieVideoLoader(
@@ -606,7 +596,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
               slivers: <Widget>[
                 _header(context),
                 SliverToBoxAdapter(child: _summary(context, history)),
-                SliverToBoxAdapter(child: _adSlot()),
                 if (!_isMovie)
                   SliverToBoxAdapter(child: _episodes(context, history)),
                 _tabsHeader(palette),
@@ -619,13 +608,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
         ? TitleLogoScope(logos: _logosFor(context), child: page)
         : page;
   }
-
-  Widget _adSlot() =>
-      widget.adBuilder?.call(context) ??
-      HomeAdSlot(
-        placement: _isMovie ? 'movie_detail' : 'tv_detail',
-        variant: HostedBannerVariant.tall,
-      );
 
   Widget _tabsHeader(AppPalette palette) => SliverPersistentHeader(
         pinned: true,
@@ -691,7 +673,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
                     ),
                   ),
                   _summary(context, history),
-                  _adSlot(),
                   SizedBox(height: AppSpace.xxxl + media.padding.bottom),
                 ],
               ),

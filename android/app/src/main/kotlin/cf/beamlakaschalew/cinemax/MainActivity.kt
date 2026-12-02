@@ -7,40 +7,27 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.webkit.WebView
-import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import dev.beamlak.flixquest_v2.downloads.StreamDownloadsBridge
 import dev.beamlak.flixquest_v2.downloads.StreamOfflinePlayerFactory
 import dev.beamlak.flixquest_v2.links.MediaLinkBridge
-import dev.beamlak.flixquest_v2.ads.PlaybackAdInputBridge
-import dev.beamlak.flixquest_v2.ads.PlaybackAdBrowserBridge
 import dev.beamlak.flixquest_v2.playback.StreamingDndBridge
 
 class MainActivity: FlutterActivity() {
     private var downloadsBridge: StreamDownloadsBridge? = null
     private var linkBridge: MediaLinkBridge? = null
-    private var playbackAdInputBridge: PlaybackAdInputBridge? = null
-    private var playbackAdBrowserBridge: PlaybackAdBrowserBridge? = null
     private var streamingDndBridge: StreamingDndBridge? = null
 
-    // Starting an activity of our own (a file picker, an external player, a full-screen ad) also
-    // reports the user as leaving, which would send a playing video into picture in picture.
+    // Starting an activity of our own (a file picker or an external player)
+    // also reports the user as leaving, which would send a playing video
+    // into picture in picture.
     private var launchingOwnActivity = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         streamingDndBridge = StreamingDndBridge(this, flutterEngine.dartExecutor.binaryMessenger)
-
-        playbackAdBrowserBridge = PlaybackAdBrowserBridge(
-            this, flutterEngine.dartExecutor.binaryMessenger,
-        )
-
-        // Ads are disabled in this build: no WebView plugin, so no ad WebView to find.
-        playbackAdInputBridge = PlaybackAdInputBridge(
-            flutterEngine.dartExecutor.binaryMessenger,
-        ) { _ -> null }
 
         val bridge = StreamDownloadsBridge(
             this,
@@ -61,17 +48,6 @@ class MainActivity: FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "isTelevision" -> result.success(isTelevision())
-                // Full-screen ads run in their own activity, above anything
-                // Flutter can draw; a toast still shows on top of them.
-                "showHint" -> {
-                    val text = call.arguments as? String
-                    if (text.isNullOrBlank()) {
-                        result.success(false)
-                    } else {
-                        Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
-                        result.success(true)
-                    }
-                }
                 else -> result.notImplemented()
             }
         }
@@ -91,10 +67,6 @@ class MainActivity: FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         streamingDndBridge?.dispose()
         streamingDndBridge = null
-        playbackAdBrowserBridge?.dispose()
-        playbackAdBrowserBridge = null
-        playbackAdInputBridge?.dispose()
-        playbackAdInputBridge = null
         linkBridge?.dispose()
         linkBridge = null
         super.cleanUpFlutterEngine(flutterEngine)

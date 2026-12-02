@@ -1,6 +1,3 @@
-import 'package:flixquest/widgets/adsterra_playback_gate.dart';
-import 'package:flixquest/models/adsterra_playback_ads_config.dart';
-import 'package:flixquest/services/adsterra_playback_ads_service.dart';
 import 'package:flixquest/widgets/playback_action.dart';
 // ignore_for_file: deprecated_member_use
 
@@ -52,7 +49,6 @@ import '../movie/movie_video_loader.dart';
 import '../tv/tv_video_loader.dart';
 import 'player/player_data_management.dart';
 import 'player/player_background_save.dart';
-import 'player/player_preroll_ad.dart';
 import 'player/player_completion_detector.dart';
 import 'player/tv_subtitle_timing_panel.dart';
 import 'player/player_subtitle_timing_sheet.dart';
@@ -231,11 +227,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   bool _showNextEpisodeButton = false;
   bool _nextEpisodeButtonDismissed = false;
   bool _preRollActive = false;
-
-  /// The video ad playing as the pre-roll, if any. Its timeline is separate
-  /// from the content's: progress, subtitles and resume points ignore it.
-  late final PlayerPrerollAd _prerollAd =
-      PlayerPrerollAd(television: widget.useTvControls);
 
   /// A recently-watched save requested during the pre-roll, when the player's
   /// position belongs to the ad. It runs once the content starts.
@@ -471,7 +462,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         enableNextEpisodeButton: widget.mediaType == MediaType.tvShow &&
             widget.settings.enableNextEpisodeButton,
         introDbSkipButtonBuilder: _buildIntroDbSkipButton,
-        preRollOverlayBuilder: _buildPrerollOverlay,
         introDbSkipAvailable: _canSkipIntroDbSegment,
         onIntroDbSkip: _skipActiveIntroDbSegment,
         // The native MediaRouteButton currently crashes on some Android
@@ -706,30 +696,15 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final initialPosition =
         requestedPosition < Duration.zero ? Duration.zero : requestedPosition;
     try {
-      // The ad request runs alongside the intro lookup; neither waits on the
-      // other, and a missing ad never delays the content.
-      final adFuture = _prerollAd.load(_appDependencies.vastPreroll,
-          cancelled: () => !mounted);
       StreamIntroConfig intro = const StreamIntroConfig.disabled();
       try {
         intro = await _introService.fetch(_resolveScraperApiUrl());
       } catch (error) {
         debugPrint('[Player] Branded intro unavailable: $error');
       }
-      final prerollAd = await adFuture;
       if (!mounted) return;
 
-      if (prerollAd != null) {
-        // The ad replaces the branded intro for this session: one pre-roll
-        // keeps the wait before the content short.
-        _preRollActive = true;
-        _prerollAd.start(prerollAd, _betterPlayerController);
-        await _betterPlayerController.setupDataSourceWithPreRoll(
-          preRollDataSource: PlayerPrerollAd.dataSource(prerollAd.media),
-          betterPlayerDataSource: dataSource,
-          contentStartPosition: initialPosition,
-        );
-      } else if (intro.enabled && intro.url != null) {
+      if (intro.enabled && intro.url != null) {
         _preRollActive = true;
         await _betterPlayerController.setupDataSourceWithPreRoll(
           preRollDataSource: _buildIntroDataSource(intro.url!),
@@ -770,17 +745,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       if (!_preRollActive) unawaited(_loadIntroDbTimings());
     } catch (error) {
       _preRollActive = false;
-      _prerollAd.finish('error');
       _feedbackSession.recordFailure();
       debugPrint('[Player] Initial stream setup failed: $error');
     }
   }
-
-  Widget? _buildPrerollOverlay(
-    BuildContext context,
-    BetterPlayerController controller,
-  ) =>
-      _prerollAd.overlay(context, onExit: _exitPlayer);
 
   BetterPlayerDataSource _buildIntroDataSource(Uri url) {
     return BetterPlayerDataSource(
@@ -856,11 +824,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         );
         break;
       case BetterPlayerEventType.preRollEnded:
-        _prerollAd.finish(
-          event.parameters?[BetterPlayerController.preRollEndReasonParameter]
-                  as String? ??
-              'completed',
-        );
         _preRollActive = false;
         _completionDetector.reset();
         _playbackCompletionHandled = false;
@@ -878,7 +841,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         }
         break;
       case BetterPlayerEventType.play:
-        if (_preRollActive) _prerollAd.onPlay();
         _analyticsPlayingStartedAt ??= DateTime.now();
         if (!_preRollActive) _wellnessTracker.play();
         _trackPlaybackEvent('play');
@@ -886,7 +848,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _saveWellnessSession();
         break;
       case BetterPlayerEventType.pause:
-        if (_preRollActive) _prerollAd.onPause();
         _analyticsWasPlayingBeforeBuffering = false;
         _stopAnalyticsWatchClock();
         _wellnessTracker.pause();
@@ -934,10 +895,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _handlePlaybackCompleted(source: 'native');
         break;
       case BetterPlayerEventType.setupDataSource:
-        // A provider switch replaces the sequence while the ad is showing.
-        if (!_betterPlayerController.isPreRollActive) {
-          _prerollAd.finish('closed');
-        }
+        // A provider switch replaces the sequence while the pre-roll is showing.
         _completionDetector.reset();
         _playbackCompletionHandled = false;
         _lastRecentSaveAt = null;
@@ -1071,10 +1029,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
 
   void _startPlaybackMonitor() {
     _progressCheckTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!widget.useTvControls) {
-        AdsterraPlaybackAdsService.instance.notePlayerWatch(
-            context, Duration(milliseconds: _wellnessTracker.watchedMs()));
-      }
       bool initialized;
       try {
         initialized = _betterPlayerController.isVideoInitialized() == true;
@@ -2258,7 +2212,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     _feedbackConnection.dispose();
     _hideContentSwitchLoading();
     _betterPlayerControllerInitialized = false;
-    _prerollAd.dispose();
     settings.removeListener(_syncAmbientGlowSetting);
     settings.removeListener(_syncAutoPipSetting);
     final suppressionId = _occasionalEffectsSuppressionId;
@@ -2844,15 +2797,12 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         });
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (context) => AdsterraPlaybackGate.buildLoader(context,
-                television: widget.useTvControls,
-                builder: (context) => TVVideoLoader(
-                      download: false,
-                      useTvPlayer: widget.useTvControls,
-                      onTvPlayerExit: widget.onTvPlayerExit,
-                      metadata: _metadataForTvEpisode(episode),
-                      adStage: PlaybackAdStage.episodeSwitch,
-                    )),
+            builder: (context) => TVVideoLoader(
+                  download: false,
+                  useTvPlayer: widget.useTvControls,
+                  onTvPlayerExit: widget.onTvPlayerExit,
+                  metadata: _metadataForTvEpisode(episode),
+                ),
           ),
         );
       });
@@ -2878,15 +2828,12 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         );
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (context) => AdsterraPlaybackGate.buildLoader(context,
-                television: widget.useTvControls,
-                builder: (context) => MovieVideoLoader(
-                      download: false,
-                      useTvPlayer: widget.useTvControls,
-                      onTvPlayerExit: widget.onTvPlayerExit,
-                      metadata: metadata,
-                      adStage: PlaybackAdStage.movieSwitch,
-                    )),
+            builder: (context) => MovieVideoLoader(
+                  download: false,
+                  useTvPlayer: widget.useTvControls,
+                  onTvPlayerExit: widget.onTvPlayerExit,
+                  metadata: metadata,
+                ),
           ),
         );
       });
@@ -3824,13 +3771,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       _closePlayer();
       await navigator.pushReplacement(
         MaterialPageRoute<void>(
-          builder: (context) => AdsterraPlaybackGate.buildLoader(context,
-              television: widget.useTvControls,
-              builder: (context) => TVVideoLoader(
-                    download: false,
-                    metadata: _metadataForTvEpisode(next),
-                    adStage: PlaybackAdStage.episodeSwitch,
-                  )),
+          builder: (context) => TVVideoLoader(
+                download: false,
+                metadata: _metadataForTvEpisode(next),
+              ),
         ),
       );
     });
@@ -3890,16 +3834,11 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
           ...metadata,
           ...measurement.parameters(totalBytes: bytes),
         });
-    final watched = Duration(milliseconds: _wellnessTracker.watchedMs());
     scheduleStreamFeedbackAfterExit(
       context,
       measurement: measurement,
       parameters: parameters,
       onReturned: widget.onTvPlayerExit,
-      beforePrompt: widget.useTvControls
-          ? null
-          : (context) => AdsterraPlaybackAdsService.instance
-              .playerExit(context, watched: watched),
     );
     Navigator.pop(context);
   }

@@ -15,7 +15,6 @@ import '../../models/live_tv.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../../screens/common/live_player.dart';
-import '../../services/adsterra_playback_ads_service.dart';
 import '../../services/analytics_service.dart';
 import '../../services/firebase_analytics_service.dart';
 import '../../services/daddylive_service.dart';
@@ -24,7 +23,6 @@ import '../../services/live_channel_focus.dart';
 import '../../services/live_tv_journey_log.dart';
 import '../../services/live_tv_source.dart';
 import '../../widgets/dlhd_browser_view.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../app/tv_design.dart';
 import '../focus/tv_focusable.dart';
 import '../focus/tv_screen_focus_controller.dart';
@@ -93,7 +91,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
   // Schedule events start collapsed; keys come from [_eventKey].
   final Set<String> _expandedEvents = <String>{};
   String? _resolvingId;
-  PlaybackAdPreload? _adPreload;
   String _query = '';
   String? _error;
   bool _loading = true;
@@ -240,7 +237,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
 
   @override
   void dispose() {
-    _adPreload?.dispose();
     LiveChannelFocus.pending.removeListener(_onChannelFocusRequested);
     widget.focusController?.detach(this);
     _searchAnalyticsDebounce?.cancel();
@@ -506,8 +502,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
     );
     final service = _api();
     final database = _database;
-    _adPreload = AdsterraPlaybackAdsService.instance
-        .preloadStreamFound(context, television: true);
     final stopwatch = Stopwatch()..start();
     try {
       final stream = await service.getStream(channel.id);
@@ -527,12 +521,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
         source: _view.name,
       );
       if (!mounted) return;
-      // The channel works: the TV's stream-found popup, first.
-      final proceed = await AdsterraPlaybackAdsService.instance
-          .streamFound(context, television: true, preload: _adPreload);
-      _adPreload?.dispose();
-      _adPreload = null;
-      if (!proceed || !mounted) return;
       final theme = Theme.of(context);
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
@@ -585,8 +573,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
         );
       }
     } finally {
-      _adPreload?.dispose();
-      _adPreload = null;
       if (mounted) setState(() => _resolvingId = null);
     }
   }
@@ -837,13 +823,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
                   Expanded(child: _buildBrowse(isSchedule)),
                 ],
               ),
-            ),
-            // A thin strip under the list stays on screen while the viewer
-            // browses and only takes one banner's height from the grid.
-            const BannerAdSlot(
-              placement: 'live_tv_strip',
-              variant: HostedBannerVariant.standard,
-              padding: EdgeInsets.only(top: 8, bottom: 12),
             ),
           ],
         ),

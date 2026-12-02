@@ -48,7 +48,6 @@ class _FakeCatalog extends TvCatalogController {
     required String kicker,
     required SettingsProvider settings,
     required AppDependencyProvider dependencies,
-    String? adPlacement,
   }) {
     urls.add(url);
     return TvCollection(

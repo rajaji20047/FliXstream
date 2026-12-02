@@ -30,7 +30,6 @@ import '../../provider/recently_watched_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../../screens/movie/movie_video_loader.dart';
 import '../../screens/tv/tv_video_loader.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../app/tv_design.dart';
 import '../controllers/tv_media_details_controller.dart';
 import '../controllers/tv_title_logos.dart';
@@ -827,24 +826,6 @@ class _TvMediaDetailsScreenState extends State<TvMediaDetailsScreen> {
                               ],
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                    // A thin banner along the backdrop's top edge, clear of
-                    // the artwork's subject and the bottom-left info, while
-                    // the viewer reads and picks. Remove the WebView while
-                    // the rows below are in view so hidden ads stop loading.
-                    Positioned(
-                      top: inset * 0.6,
-                      right: inset,
-                      width: (constraints.maxWidth - inset * 2)
-                          .clamp(0.0, 360.0)
-                          .toDouble(),
-                      child: Visibility(
-                        visible: !browsing,
-                        child: const BannerAdSlot(
-                          placement: 'title_detail',
-                          variant: HostedBannerVariant.standard,
                         ),
                       ),
                     ),

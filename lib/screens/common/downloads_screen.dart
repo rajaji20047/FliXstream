@@ -21,7 +21,6 @@ import '../../services/offline_download_service.dart';
 import '../../ui_components/app_ui_components.dart';
 import '../../widgets/liquid_glass.dart';
 import 'offline_player_screen.dart';
-import '../../widgets/hosted_ads_banner.dart';
 import '../../widgets/playback_action.dart';
 
 class DownloadsScreen extends StatelessWidget {
@@ -90,9 +89,6 @@ class DownloadsScreen extends StatelessWidget {
                 children: [
                   if (provider.error != null)
                     _ErrorBanner(message: provider.error!),
-                  RemoteHostedAdsBanner(
-                    placement: 'downloads',
-                  ),
                   Expanded(child: content),
                 ],
               ),
@@ -129,9 +125,6 @@ class DownloadsScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   if (provider.error != null)
                     _ErrorBanner(message: provider.error!),
-                  RemoteHostedAdsBanner(
-                    placement: 'downloads',
-                  ),
                   Expanded(child: content),
                 ],
               ),

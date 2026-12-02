@@ -18,7 +18,6 @@ import '../../services/bookmark_sync_service.dart';
 import '../../services/globle_method.dart';
 import '../../widgets/liquid_glass.dart';
 import '/screens/common/sync_screen.dart';
-import '../../widgets/hosted_ads_banner.dart';
 
 class BookmarkScreen extends StatefulWidget {
   const BookmarkScreen({this.embedded = false, super.key});
@@ -95,9 +94,6 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpace.xs),
-                  RemoteHostedAdsBanner(
-                    placement: 'bookmarks',
-                  ),
                   Expanded(
                     // Only the selected tab is built: an IndexedStack built both
                     // grids at once, so the hidden tab fired all of its poster

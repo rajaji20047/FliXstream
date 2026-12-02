@@ -2,14 +2,9 @@ import 'dart:convert';
 
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show appFlavor;
 
 import '../constants/api_constants.dart';
-import '../models/banner_ad.dart';
 import '../provider/app_dependency_provider.dart';
-import '../models/banner_ads_config.dart';
-import '../models/adsterra_playback_ads_config.dart';
-import '../models/vast_preroll_config.dart';
 import 'app_update_service.dart';
 import 'kaveri_service.dart';
 import 'remote_config_refresh_controller.dart';
@@ -28,47 +23,6 @@ class AppRemoteConfig {
   static const enableLiveTvKey = 'enable_live_tv';
   static const kaveriApiHostKey = 'kaveri_api_host';
   static const kaveriEnabledKey = 'kaveri_enabled';
-  static const bannersKey = 'banners';
-  static const bannerAdNetworkKey = 'banner_ad_network';
-  static const bannerAdNetworkTestKey = 'banner_ad_network_test';
-  static const bannerAdNetworkOverridesKey = 'banner_ad_network_overrides';
-  static const hostedBannerModeKey = 'hosted_banner_mode';
-  static const adsterraBannerEnabledKey = 'adsterra_banner_enabled';
-  static const adsterraTvEnabledKey = 'adsterra_tv_enabled';
-  static const adsterraBannersKey = 'adsterra_banners';
-  static const clickaduBannerEnabledKey = 'clickadu_banner_enabled';
-  static const clickaduTvEnabledKey = 'clickadu_tv_enabled';
-  static const clickaduBannersKey = 'clickadu_banners';
-  static const exoclickBannerEnabledKey = 'exoclick_banner_enabled';
-  static const exoclickTvEnabledKey = 'exoclick_tv_enabled';
-  static const exoclickBannersKey = 'exoclick_banners';
-  static const adsterraPlaybackEnabledKey = 'adsterra_playback_enabled';
-  static const adsterraPlaybackAdsKey = 'adsterra_playback_ads';
-  static const playbackPopunderNetworkKey = 'playback_popunder_network';
-  static const playbackPopupFrequencyMinutesKey =
-      'playback_popup_frequency_minutes';
-  static const playbackPopupAutoCloseEnabledKey =
-      'playback_popup_auto_close_enabled';
-  static const playbackPopupExternalBrowserOnTapKey =
-      'playback_popup_external_browser_on_tap';
-  static const tvPlaybackPopunderNetworkKey = 'tv_playback_popunder_network';
-  static const tvPlaybackPopupFrequencyMinutesKey =
-      'tv_playback_popup_frequency_minutes';
-  static const playerExitPopupMinWatchSecondsKey =
-      'player_exit_popup_min_watch_seconds';
-  static const playerExitPopupRelaunchEnabledKey =
-      'player_exit_popup_relaunch_enabled';
-  static const playerExitPopupRelaunchMaxHoursKey =
-      'player_exit_popup_relaunch_max_hours';
-  static const clickaduPlaybackEnabledKey = 'clickadu_playback_enabled';
-  static const clickaduPlaybackAdsKey = 'clickadu_playback_ads';
-  static const monetagPlaybackEnabledKey = 'monetag_playback_enabled';
-  static const monetagPlaybackAdsKey = 'monetag_playback_ads';
-  static const exoclickPlaybackEnabledKey = 'exoclick_playback_enabled';
-  static const exoclickPlaybackAdsKey = 'exoclick_playback_ads';
-  static const vastPrerollEnabledKey = 'vast_preroll_enabled';
-  static const vastPrerollKey = 'vast_preroll';
-  static const vastPrerollNetworkKey = 'vast_preroll_network';
   static const telegramChannelUrlKey = 'telegram_channel_url';
   static const appDownloadUrlKey = 'app_download_url';
 
@@ -76,14 +30,6 @@ class AppRemoteConfig {
   /// that ABI to the universal [appDownloadUrlKey] build.
   static String abiDownloadUrlKey(String abi) =>
       '${appDownloadUrlKey}_${abi.replaceAll('-', '_')}';
-
-  /// A popup trigger's switch, e.g. `download_popup_enabled`.
-  static String popupEnabledKey(PlaybackAdStage stage) =>
-      '${stage.triggerKey}_popup_enabled';
-
-  /// A popup trigger's own interval, e.g. `download_popup_frequency_minutes`.
-  static String popupFrequencyMinutesKey(PlaybackAdStage stage) =>
-      '${stage.triggerKey}_popup_frequency_minutes';
 
   /// Live TV used to ride on the OTT flag before it got a dedicated key.
   static const legacyEnableLiveTvKey = 'enable_ott';
@@ -122,79 +68,9 @@ class AppRemoteConfig {
       // live host from the LivXow study; the switch defaults on.
       kaveriApiHostKey: KaveriService.defaultApiHost,
       kaveriEnabledKey: true,
-      bannersKey: '{"banners":[]}',
-      bannerAdNetworkKey: 'adsterra',
-      bannerAdNetworkTestKey: '',
-      bannerAdNetworkOverridesKey: '{}',
-      hostedBannerModeKey: 'stack',
-      adsterraBannerEnabledKey: false,
-      adsterraTvEnabledKey: false,
-      adsterraBannersKey: '{"units":{},"defaults":{},"placements":{}}',
-      clickaduBannerEnabledKey: false,
-      clickaduTvEnabledKey: false,
-      clickaduBannersKey: '{"units":{},"defaults":{},"placements":{}}',
-      exoclickBannerEnabledKey: false,
-      exoclickTvEnabledKey: false,
-      exoclickBannersKey: '{"units":{},"defaults":{},"placements":{}}',
-      adsterraPlaybackEnabledKey: false,
-      adsterraPlaybackAdsKey: '{}',
-      playbackPopunderNetworkKey: 'adsterra',
-      playbackPopupFrequencyMinutesKey: 0,
-      playbackPopupAutoCloseEnabledKey: false,
-      playbackPopupExternalBrowserOnTapKey: true,
-      for (final stage in PlaybackAdStage.triggers) ...{
-        popupEnabledKey(stage): false,
-        popupFrequencyMinutesKey(stage): 0,
-      },
-      playerExitPopupMinWatchSecondsKey: 60,
-      playerExitPopupRelaunchEnabledKey: false,
-      playerExitPopupRelaunchMaxHoursKey: 24,
-      clickaduPlaybackEnabledKey: false,
-      clickaduPlaybackAdsKey: '{}',
-      monetagPlaybackEnabledKey: false,
-      monetagPlaybackAdsKey: '{}',
-      exoclickPlaybackEnabledKey: false,
-      exoclickPlaybackAdsKey: '{}',
-      vastPrerollEnabledKey: false,
-      vastPrerollKey: '{}',
-      vastPrerollNetworkKey: 'clickadu',
       // Empty keeps the Home prompt to join the channel off.
       telegramChannelUrlKey: '',
     });
-  }
-
-  /// Only the dev flavor may exercise real banner catalogs independently of
-  /// production settings. Build mode (debug/profile/release) is irrelevant.
-  @visibleForTesting
-  static ({String network, bool testMode}) resolveBannerNetworkSelection(
-    String production,
-    String test, {
-    String? flavor = appFlavor,
-  }) {
-    final testNetwork = test.trim().toLowerCase();
-    final testMode = flavor == 'dev' &&
-        const {'adsterra', 'clickadu', 'exoclick', 'none'}
-            .contains(testNetwork);
-    final network = production.trim().toLowerCase();
-    return (
-      network:
-          testMode ? testNetwork : (network.isEmpty ? 'adsterra' : network),
-      testMode: testMode,
-    );
-  }
-
-  static Map<String, String> parseBannerNetworkOverrides(String raw) {
-    try {
-      final json = jsonDecode(raw);
-      if (json is! Map) return const {};
-      return Map.unmodifiable({
-        for (final entry in json.entries)
-          if (entry.key is String && entry.value is String)
-            entry.key as String: (entry.value as String).trim().toLowerCase(),
-      });
-    } catch (_) {
-      return const {};
-    }
   }
 
   static List<String> parseApiInstances(String rawJson) {
@@ -247,169 +123,8 @@ class AppRemoteConfig {
     provider.displayLiveTV = _resolveLiveTv(remoteConfig);
     provider.kaveriApiHost = remoteConfig.getString(kaveriApiHostKey);
     provider.kaveriEnabled = remoteConfig.getBool(kaveriEnabledKey);
-    provider.setBannerConfigs(
-        parseBannerConfigs(remoteConfig.getString(bannersKey)));
-
-    final bannerSelection = resolveBannerNetworkSelection(
-      remoteConfig.getString(bannerAdNetworkKey),
-      remoteConfig.getString(bannerAdNetworkTestKey),
-    );
-    provider.setBannerAdNetwork(bannerSelection.network);
-    provider.setBannerAdNetworkOverrides(bannerSelection.testMode
-        ? const {}
-        : parseBannerNetworkOverrides(
-            remoteConfig.getString(bannerAdNetworkOverridesKey)));
-
-    provider.setHostedBannerMode(
-      bannerSelection.testMode
-          ? HostedBannerMode.off
-          : HostedBannerMode.parse(remoteConfig.getString(hostedBannerModeKey)),
-    );
-
-    // Every network's catalog is kept; `banner_ad_network` picks the live one.
-    for (final (network, enabledKey, tvKey, catalogKey) in [
-      (
-        AdNetwork.adsterra,
-        adsterraBannerEnabledKey,
-        adsterraTvEnabledKey,
-        adsterraBannersKey
-      ),
-      (
-        AdNetwork.clickadu,
-        clickaduBannerEnabledKey,
-        clickaduTvEnabledKey,
-        clickaduBannersKey
-      ),
-      (
-        AdNetwork.exoclick,
-        exoclickBannerEnabledKey,
-        exoclickTvEnabledKey,
-        exoclickBannersKey
-      ),
-    ]) {
-      final testingNetwork =
-          bannerSelection.testMode && bannerSelection.network == network.name;
-      provider.setBannerAdsConfig(BannerAdsConfig.parse(
-        remoteConfig.getString(catalogKey),
-        network: network,
-        enabled: testingNetwork || _remoteBool(remoteConfig, enabledKey),
-        tvEnabled: testingNetwork || _remoteBool(remoteConfig, tvKey),
-      ));
-    }
 
     final instancesRaw = remoteConfig.getString(flixquestApiInstancesKey);
-    final playbackEnabled = remoteConfig.getValue(adsterraPlaybackEnabledKey);
-    provider.setAdsterraPlaybackAdsConfig(AdsterraPlaybackAdsConfig.parse(
-      remoteConfig.getString(adsterraPlaybackAdsKey),
-      enabled: playbackEnabled.source == ValueSource.valueRemote &&
-          playbackEnabled.asBool(),
-    ));
-    for (final (network, enabledKey, catalogKey) in [
-      (AdNetwork.clickadu, clickaduPlaybackEnabledKey, clickaduPlaybackAdsKey),
-      (AdNetwork.monetag, monetagPlaybackEnabledKey, monetagPlaybackAdsKey),
-      (AdNetwork.exoclick, exoclickPlaybackEnabledKey, exoclickPlaybackAdsKey),
-    ]) {
-      provider.setPopunderAdsConfig(PopunderAdsConfig.parse(
-        remoteConfig.getString(catalogKey),
-        network: network,
-        enabled: _remoteBool(remoteConfig, enabledKey),
-      ));
-    }
-    provider.setPlaybackPopunderNetwork(
-        AdNetwork.parse(remoteConfig.getString(playbackPopunderNetworkKey)));
-    provider.setPlaybackPopupFrequencyMinutes(
-        remoteConfig.getValue(playbackPopupFrequencyMinutesKey).asInt());
-    provider.setPlaybackPopupBrowserBehavior(
-      autoClose: remoteConfig.getBool(playbackPopupAutoCloseEnabledKey),
-      externalBrowserOnTap:
-          remoteConfig.getBool(playbackPopupExternalBrowserOnTapKey),
-    );
-    for (final stage in PlaybackAdStage.triggers) {
-      final enabled = remoteConfig.getValue(popupEnabledKey(stage));
-      // Unpublished, episode and movie switches keep the stream-found popup;
-      // the other triggers stay off.
-      if (enabled.source != ValueSource.valueRemote) {
-        provider.clearPopupTrigger(stage);
-        continue;
-      }
-      provider.setPopupTrigger(
-        stage,
-        enabled: enabled.asBool(),
-        frequencyMinutes:
-            remoteConfig.getValue(popupFrequencyMinutesKey(stage)).asInt(),
-        minWatchSeconds: stage == PlaybackAdStage.playerExit
-            ? remoteConfig.getValue(playerExitPopupMinWatchSecondsKey).asInt()
-            : 0,
-      );
-    }
-    provider.setPlayerExitRelaunch(
-      enabled: _remoteBool(remoteConfig, playerExitPopupRelaunchEnabledKey),
-      maxHours:
-          remoteConfig.getValue(playerExitPopupRelaunchMaxHoursKey).asInt(),
-    );
-    // Android TV follows the phone selector and interval until its own keys
-    // are published.
-    final tvNetwork = remoteConfig.getValue(tvPlaybackPopunderNetworkKey);
-    final tvNetworkPublished = tvNetwork.source == ValueSource.valueRemote;
-    provider.setTvPlaybackPopunderNetwork(
-      tvNetworkPublished ? AdNetwork.parse(tvNetwork.asString()) : null,
-      followMobile: !tvNetworkPublished,
-    );
-    final tvFrequency =
-        remoteConfig.getValue(tvPlaybackPopupFrequencyMinutesKey);
-    provider.setTvPlaybackPopupFrequencyMinutes(
-        tvFrequency.source == ValueSource.valueRemote
-            ? tvFrequency.asInt()
-            : null);
-    if (kDebugMode) {
-      final network = provider.playbackPopunderNetwork;
-      final catalogKey = switch (network) {
-        AdNetwork.adsterra => adsterraPlaybackAdsKey,
-        AdNetwork.clickadu => clickaduPlaybackAdsKey,
-        AdNetwork.monetag => monetagPlaybackAdsKey,
-        AdNetwork.exoclick => exoclickPlaybackAdsKey,
-        null => null,
-      };
-      final placement = network == AdNetwork.adsterra
-          ? provider.adsterraPlaybackAds.forStage(PlaybackAdStage.streamFound)
-          : network == null
-              ? null
-              : provider.popunderAdsFor(network).activePopunder;
-      final enabled = network == AdNetwork.adsterra
-          ? provider.adsterraPlaybackAds.enabled
-          : network != null && provider.popunderAdsFor(network).enabled;
-      final target =
-          placement?.pageUrl ?? placement?.smartlinkUrl ?? placement?.scriptUrl;
-      final source = catalogKey == null
-          ? 'none'
-          : remoteConfig.getValue(catalogKey).source.name;
-      final interstitialEnabled =
-          provider.adsterraPlaybackAds.forStage(PlaybackAdStage.beforeLoader) !=
-              null;
-      debugPrint('[PlaybackAdConfig] selected=${network?.name ?? 'none'} '
-          'catalog=${catalogKey ?? 'none'} source=$source '
-          'popupFrequencyMinutes=${provider.playbackPopupFrequencyMinutes} '
-          'tvNetwork=${provider.tvPlaybackPopunderNetwork?.name ?? 'none'} '
-          'tvPopupFrequencyMinutes=${provider.tvPlaybackPopupFrequencyMinutes} '
-          'triggers=${{
-        for (final stage in PlaybackAdStage.triggers)
-          stage.name: provider.popupTrigger(stage)
-      }} '
-          'enabled=$enabled interstitialEnabled=$interstitialEnabled '
-          'mode=${placement?.mode ?? 'disabled/invalid'} '
-          'target=${target == null ? 'none' : '${target.origin}${target.path}'}');
-    }
-    provider.setVastPrerollConfig(VastPrerollConfig.parse(
-      remoteConfig.getString(vastPrerollKey),
-      enabled: _remoteBool(remoteConfig, vastPrerollEnabledKey),
-      networks:
-          AdNetwork.parseList(remoteConfig.getString(vastPrerollNetworkKey)),
-    ));
-    if (kDebugMode) {
-      final preroll = provider.vastPreroll;
-      debugPrint('[VAST] config enabled=${preroll.enabled} order='
-          '${preroll.sources.map((source) => source.network.name).join(',')}');
-    }
     final parsedInstances = parseApiInstances(instancesRaw);
     final legacyUrl = remoteConfig.getString(flixquestApiUrlKey).trim();
     provider.setFlixquestApiConfig(
@@ -437,47 +152,6 @@ class AppRemoteConfig {
       TMDB_API_KEY = remoteTmdbKey;
     }
     provider.markRemoteConfigApplied();
-  }
-
-  static Map<String, BannerDisplayConfig> parseBannerConfigs(String rawJson) {
-    final trimmed = rawJson.trim();
-    if (trimmed.isEmpty) return const {};
-    try {
-      final decoded = jsonDecode(trimmed);
-      final rawBanners =
-          decoded is Map<String, dynamic> ? decoded['banners'] : decoded;
-      final configs = <String, BannerDisplayConfig>{};
-      if (rawBanners is List) {
-        for (final item in rawBanners.whereType<Map>()) {
-          for (final entry in item.entries) {
-            if (entry.value is Map) {
-              configs[entry.key.toString()] = BannerDisplayConfig.fromJson(
-                entry.key.toString(),
-                Map<String, dynamic>.from(entry.value as Map),
-              );
-            }
-          }
-        }
-      } else if (rawBanners is Map) {
-        for (final entry in rawBanners.entries) {
-          if (entry.value is Map) {
-            configs[entry.key.toString()] = BannerDisplayConfig.fromJson(
-              entry.key.toString(),
-              Map<String, dynamic>.from(entry.value as Map),
-            );
-          }
-        }
-      }
-      return configs;
-    } catch (_) {
-      return const {};
-    }
-  }
-
-  /// Ad switches count only when published: no default turns an ad on.
-  static bool _remoteBool(FirebaseRemoteConfig remoteConfig, String key) {
-    final value = remoteConfig.getValue(key);
-    return value.source == ValueSource.valueRemote && value.asBool();
   }
 
   /// Resolves the Live TV toggle, preferring [enableLiveTvKey] and falling back

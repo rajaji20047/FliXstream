@@ -132,8 +132,6 @@ void main() {
                   ),
                 ],
                 currentProviderIndex: 0,
-                // No ad slot: its rotation timer outlives the test.
-                adsBuilder: (_) => const SizedBox.shrink(),
               ),
             ),
           ),
