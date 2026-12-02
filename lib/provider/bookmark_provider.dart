@@ -3,18 +3,8 @@ import 'package:flutter/material.dart';
 import '../controllers/bookmark_database_controller.dart';
 import '../models/movie.dart';
 import '../models/tv.dart';
-import '../services/bookmark_sync_service.dart';
 
 class BookmarkProvider extends ChangeNotifier {
-  BookmarkProvider() {
-    // Guarded: sync service requires Firebase; skip if unavailable.
-    try {
-      BookmarkSyncService.instance.statusNotifier
-          .addListener(_onSyncStatusChanged);
-    } catch (_) {
-    }
-  }
-
   final MovieDatabaseController _movieDb = MovieDatabaseController();
   final TVDatabaseController _tvDb = TVDatabaseController();
 
@@ -26,13 +16,6 @@ class BookmarkProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
-
-  void _onSyncStatusChanged() {
-    final status = BookmarkSyncService.instance.statusNotifier.value;
-    if (status == SyncStatus.success) {
-      fetchBookmarks();
-    }
-  }
 
   Future<void> fetchBookmarks() async {
     _isLoading = true;
@@ -50,27 +33,21 @@ class BookmarkProvider extends ChangeNotifier {
   Future<void> addMovie(Movie movie) async {
     await _movieDb.insertMovie(movie);
     await fetchBookmarks();
-    BookmarkSyncService.instance.onBookmarkChanged();
   }
 
   Future<void> removeMovie(int id) async {
     await _movieDb.deleteMovie(id);
     await fetchBookmarks();
-    await BookmarkSyncService.instance.deleteMovieFromCloud(id);
-    BookmarkSyncService.instance.onBookmarkChanged();
   }
 
   Future<void> addTV(TV tv) async {
     await _tvDb.insertTV(tv);
     await fetchBookmarks();
-    BookmarkSyncService.instance.onBookmarkChanged();
   }
 
   Future<void> removeTV(int id) async {
     await _tvDb.deleteTV(id);
     await fetchBookmarks();
-    await BookmarkSyncService.instance.deleteTVFromCloud(id);
-    BookmarkSyncService.instance.onBookmarkChanged();
   }
 
   bool isMovieBookmarked(int id) {
@@ -79,12 +56,5 @@ class BookmarkProvider extends ChangeNotifier {
 
   bool isTVBookmarked(int id) {
     return _tvShows.any((t) => t.id == id);
-  }
-
-  @override
-  void dispose() {
-    BookmarkSyncService.instance.statusNotifier
-        .removeListener(_onSyncStatusChanged);
-    super.dispose();
   }
 }

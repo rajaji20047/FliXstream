@@ -147,7 +147,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
     _load();
     _loadMoreLikeThis();
     _ambient.attach(context, _item.posterPath ?? _item.backdropPath);
-    _trackView();
     unawaited(_refreshSavedMovie());
   }
 
@@ -219,23 +218,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
 
   double _backdropHeight(BuildContext context) =>
       DetailsSliverHeader.heightFor(context);
-
-  void _trackView() {
-    final analytics = context.read<SettingsProvider>().analytics;
-    if (_isMovie) {
-      analytics.trackMoviePageView(
-        movieName: _item.title,
-        movieId: _item.id,
-        isAdult: _item.movie?.adult,
-      );
-    } else {
-      analytics.trackTVPageView(
-        tvName: _item.title,
-        tvId: _item.id,
-        isAdult: _item.series?.adult,
-      );
-    }
-  }
 
   /// A saved movie's stored copy is brought up to date, as the old page did.
   Future<void> _refreshSavedMovie() async {
@@ -493,12 +475,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
     HapticFeedback.lightImpact();
     final added = await MyList.toggle(context, _item);
     if (!mounted) return;
-    context.read<SettingsProvider>().analytics.trackBookmarkToggle(
-          mediaType: _isMovie ? 'Movie' : 'TV',
-          mediaName: _item.title,
-          mediaId: _item.id,
-          added: added,
-        );
   }
 
   Future<void> _showLists() async {
@@ -506,8 +482,6 @@ class _TitleDetailsScreenState extends State<TitleDetailsScreen> {
   }
 
   Future<void> _share() async {
-    context.read<SettingsProvider>().analytics.trackShare(
-        shareType: _isMovie ? 'Movie' : 'TV', mediaName: _item.title);
     final url =
         _isMovie ? MediaLink.movieUrl(_item.id) : MediaLink.tvUrl(_item.id);
     // A title with no rating shares without a Rated line, never with a

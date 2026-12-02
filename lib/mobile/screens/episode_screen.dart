@@ -130,10 +130,6 @@ class _EpisodeScreenState extends State<EpisodeScreen>
       _credits = _source.episodeCredits(_seriesId, season, number)..ignore();
       _images = _source.episodeImages(_seriesId, season, number)..ignore();
     }
-    context.read<SettingsProvider>().analytics.trackEpisodeDetailView(
-          tvName: widget.series.title,
-          episodeName: _episode.name,
-        );
   }
 
   /// Moves to another episode of the season in place.
@@ -205,10 +201,6 @@ class _EpisodeScreenState extends State<EpisodeScreen>
   }
 
   Future<void> _share() async {
-    context.read<SettingsProvider>().analytics.trackShare(
-          shareType: 'Episode',
-          mediaName: '${widget.series.title} ${_label ?? ''}'.trim(),
-        );
     final url = MediaLink.episodeUrl(
       _seriesId,
       _seasonNumber ?? 0,

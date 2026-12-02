@@ -80,17 +80,6 @@ class AppDependencyProvider extends ChangeNotifier {
   bool _kaveriEnabled = true;
   bool get kaveriEnabled => _kaveriEnabled;
 
-  /// Remote Config has been applied at least once this session, from the
-  /// values stored on the device or a fetch.
-  bool _remoteConfigApplied = false;
-  bool get remoteConfigApplied => _remoteConfigApplied;
-
-  void markRemoteConfigApplied() {
-    if (_remoteConfigApplied) return;
-    _remoteConfigApplied = true;
-    notifyListeners();
-  }
-
   bool _isForcedUpdate = false;
   bool get isForcedUpdate => _isForcedUpdate;
 

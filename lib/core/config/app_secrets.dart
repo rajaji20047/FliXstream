@@ -13,25 +13,13 @@ abstract class AppSecrets {
   @EnviedField(varName: 'TMDB_API_KEY', defaultValue: '')
   static final String tmdbApiKey = _AppSecrets.tmdbApiKey;
 
-  @EnviedField(varName: 'MIXPANEL_API_KEY', defaultValue: '')
-  static final String mixpanelApiKey = _AppSecrets.mixpanelApiKey;
-
   @EnviedField(varName: 'FLIXQUEST_API_URL', defaultValue: '')
   static final String flixquestApiUrl = _AppSecrets.flixquestApiUrl;
-
-  @EnviedField(varName: 'LARAVEL_API_URL', defaultValue: '')
-  static final String laravelApiUrl = _AppSecrets.laravelApiUrl;
-
-  @EnviedField(varName: 'ONESIGNAL_APP_ID', defaultValue: '')
-  static final String oneSignalAppId = _AppSecrets.oneSignalAppId;
 
   /// Fills `dotenv.env`, which the app reads these values from. Despite its name,
   /// `testLoad` is flutter_dotenv's only way to load without reading an asset.
   static void install() => dotenv.testLoad(mergeWith: <String, String>{
         'TMDB_API_KEY': tmdbApiKey,
-        'MIXPANEL_API_KEY': mixpanelApiKey,
         'FLIXQUEST_API_URL': flixquestApiUrl,
-        'LARAVEL_API_URL': laravelApiUrl,
-        'ONESIGNAL_APP_ID': oneSignalAppId,
       });
 }

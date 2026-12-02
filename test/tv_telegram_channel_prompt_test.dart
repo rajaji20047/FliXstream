@@ -1,6 +1,5 @@
 import 'package:flixquest/constants/app_constants.dart';
 import 'package:flixquest/provider/app_dependency_provider.dart';
-import 'package:flixquest/services/app_remote_config.dart';
 import 'package:flixquest/services/telegram_channel_prompt_store.dart';
 import 'package:flixquest/tv/widgets/tv_pill_button.dart';
 import 'package:flixquest/tv/widgets/tv_telegram_channel_prompt.dart';
@@ -12,7 +11,6 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/fake_remote_config.dart';
 import 'support/tv_localization.dart';
 
 void main() {
@@ -67,17 +65,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('remote-config link becomes a scannable QR after two seconds',
+  testWidgets('channel link becomes a scannable QR after two seconds',
       (tester) async {
     await pumpHome(tester);
     await showInvite(tester);
     expect(find.byType(QrImageView), findsNothing);
 
-    final remote = FakeFirebaseRemoteConfig()
-      ..defaults = {AppRemoteConfig.telegramChannelUrlKey: ''};
     const updatedChannel = 'https://t.me/another_channel';
-    remote.setMockString(AppRemoteConfig.telegramChannelUrlKey, updatedChannel);
-    AppRemoteConfig.apply(remote, dependencies);
+    dependencies.setTelegramChannelUrl(updatedChannel);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(QrImageView), findsNothing);

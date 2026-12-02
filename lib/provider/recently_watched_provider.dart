@@ -5,19 +5,11 @@ import '../catalog/watch_history.dart';
 import '../constants/app_constants.dart';
 import '../controllers/recently_watched_database_controller.dart';
 import '../models/recently_watched.dart';
-import '../services/recently_watched_sync_service.dart';
 
 class RecentProvider extends ChangeNotifier {
   RecentProvider({UpNextStore? upNextStore, WatchHistoryStore? historyStore})
       : _upNextStore = upNextStore,
-        _historyStore = historyStore {
-    // Guarded: sync service requires Firebase; skip if unavailable.
-    try {
-      RecentlyWatchedSyncService.instance.statusNotifier
-          .addListener(_onSyncStatusChanged);
-    } catch (_) {
-    }
-  }
+        _historyStore = historyStore;
 
   final RecentlyWatchedMoviesController _movieController =
       RecentlyWatchedMoviesController();
@@ -93,17 +85,6 @@ class RecentProvider extends ChangeNotifier {
     return false;
   }
 
-  /// A finished merge may have pulled progress from another device, so reload
-  /// both lists to show it.
-  void _onSyncStatusChanged() {
-    if (RecentlyWatchedSyncService.instance.statusNotifier.value !=
-        RecentSyncStatus.success) {
-      return;
-    }
-    fetchMovies();
-    fetchEpisodes();
-  }
-
   Future<void> fetchMovies() async {
     _movies = await _movieController.getRecentMovieList();
     notifyListeners();
@@ -112,21 +93,17 @@ class RecentProvider extends ChangeNotifier {
   Future<void> addMovie(RecentMovie movie) async {
     await _movieController.insertMovie(movie);
     await fetchMovies();
-    RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
   Future<void> updateMovie(RecentMovie movie, int id) async {
     await _movieController.updateMovie(movie, id);
     await fetchMovies();
-    RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
-  /// Keeps a tombstone instead of dropping the row so the removal reaches the
-  /// user's other devices rather than being undone by their next sync.
+  /// Keeps a tombstone instead of dropping the row.
   Future<void> deleteMovie(int id) async {
     await _movieController.tombstoneMovie(id);
     await fetchMovies();
-    RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
   /// Episode
@@ -153,27 +130,17 @@ class RecentProvider extends ChangeNotifier {
   Future<void> addEpisode(RecentEpisode episode) async {
     await _episodeController.insertTV(episode);
     await fetchEpisodes();
-    RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
   Future<void> updateEpisode(
       RecentEpisode episode, int id, int episodeNum, int seasonNum) async {
     await _episodeController.updateTV(episode, id, episodeNum, seasonNum);
     await fetchEpisodes();
-    RecentlyWatchedSyncService.instance.onRecentChanged();
   }
 
   /// See [deleteMovie] for why this tombstones rather than deletes.
   Future<void> deleteEpisode(int id, int episodeNum, int seasonNum) async {
     await _episodeController.tombstoneTV(id, episodeNum, seasonNum);
     await fetchEpisodes();
-    RecentlyWatchedSyncService.instance.onRecentChanged();
-  }
-
-  @override
-  void dispose() {
-    RecentlyWatchedSyncService.instance.statusNotifier
-        .removeListener(_onSyncStatusChanged);
-    super.dispose();
   }
 }

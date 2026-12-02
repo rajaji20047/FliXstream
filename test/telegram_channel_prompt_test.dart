@@ -1,7 +1,6 @@
 import 'package:flixquest/constants/app_constants.dart';
 import 'package:flixquest/mobile/widgets/telegram_channel_prompt.dart';
 import 'package:flixquest/provider/app_dependency_provider.dart';
-import 'package:flixquest/services/app_remote_config.dart';
 import 'package:flixquest/services/telegram_channel_prompt_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -9,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/fake_remote_config.dart';
 import 'support/tv_localization.dart';
 
 void main() {
@@ -73,14 +71,9 @@ void main() {
       }
     });
 
-    test('is read from Remote Config, off until published', () {
-      final remote = FakeFirebaseRemoteConfig()
-        ..defaults = {AppRemoteConfig.telegramChannelUrlKey: ''};
-      AppRemoteConfig.apply(remote, dependencies);
+    test('off until a channel link is set', () {
       expect(dependencies.telegramChannelUrl, isNull);
-      remote.setMockString(
-          AppRemoteConfig.telegramChannelUrlKey, channel.toString());
-      AppRemoteConfig.apply(remote, dependencies);
+      dependencies.setTelegramChannelUrl(channel.toString());
       expect(dependencies.telegramChannelUrl, channel);
     });
   });

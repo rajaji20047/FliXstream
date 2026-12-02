@@ -16,7 +16,6 @@ import '../../mobile/widgets/page_kit.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/offline_download_provider.dart';
 import '../../provider/settings_provider.dart';
-import '../../services/analytics_service.dart';
 import '../../services/offline_download_service.dart';
 import '../../ui_components/app_ui_components.dart';
 import '../../widgets/liquid_glass.dart';
@@ -381,12 +380,6 @@ Future<void> _playOfflineDownload(
   OfflineDownload download,
 ) =>
     PlaybackAction.run(context, () async {
-      AnalyticsService.instance.trackDownload(
-        action: 'play_offline',
-        mediaType: download.mediaType,
-        outcome: 'started',
-        quality: download.quality,
-      );
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -957,20 +950,16 @@ class _DownloadActions extends StatelessWidget {
         switch (action) {
           case _DownloadAction.pause:
             await provider.pause(download.id);
-            if (context.mounted) _track(context, 'pause', 'success');
           case _DownloadAction.resume:
             await provider.resume(download.id);
-            if (context.mounted) _track(context, 'resume', 'success');
           case _DownloadAction.retry:
             await provider.retry(download.id);
-            if (context.mounted) _track(context, 'retry', 'success');
           case _DownloadAction.openExternal:
             if (context.mounted) await _openExternal(context, provider);
           case _DownloadAction.saveCopy:
             if (context.mounted) await _saveCopy(context, provider);
           case _DownloadAction.delete:
             await provider.remove(download.id);
-            if (context.mounted) _track(context, 'delete', 'success');
           case null:
             break;
         }
@@ -984,7 +973,6 @@ class _DownloadActions extends StatelessWidget {
   ) async {
     await _runExportAction(
       context,
-      analyticsAction: 'open_external',
       operation: () async {
         await provider.openExternal(download.id);
         return false;
@@ -998,7 +986,6 @@ class _DownloadActions extends StatelessWidget {
   ) async {
     await _runExportAction(
       context,
-      analyticsAction: 'save_copy',
       operation: () => provider.saveCopy(download.id),
       successMessage: 'Video copy saved',
     );
@@ -1006,28 +993,17 @@ class _DownloadActions extends StatelessWidget {
 
   Future<void> _runExportAction(
     BuildContext context, {
-    required String analyticsAction,
     required Future<bool> Function() operation,
     String? successMessage,
   }) async {
     try {
       final completed = await operation();
-      if (context.mounted) _track(context, analyticsAction, 'success');
       if (completed && successMessage != null && context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(successMessage)));
       }
     } catch (error) {
       if (context.mounted) {
-        _track(
-          context,
-          analyticsAction,
-          'error',
-          // Analytics truncates long errors; keep the code and the cause.
-          error: error is PlatformException
-              ? '${error.code}: ${error.details ?? error.message}'
-              : error,
-        );
       }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
@@ -1035,20 +1011,6 @@ class _DownloadActions extends StatelessWidget {
     }
   }
 
-  void _track(
-    BuildContext context,
-    String action,
-    String outcome, {
-    Object? error,
-  }) {
-    AnalyticsService.instance.trackDownload(
-      action: action,
-      mediaType: download.mediaType,
-      outcome: outcome,
-      quality: download.quality,
-      error: error?.toString(),
-    );
-  }
 }
 
 enum _DownloadAction { pause, resume, retry, openExternal, saveCopy, delete }

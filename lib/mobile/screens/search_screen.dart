@@ -197,7 +197,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _search(String query) async {
     final generation = ++_generation;
-    context.read<SettingsProvider>().analytics.trackSearch(query);
     final source = widget.source ??
         TmdbSearchSource(
           settings: context.read<SettingsProvider>(),

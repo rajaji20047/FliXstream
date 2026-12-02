@@ -1,30 +1,19 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../catalog/media_item.dart';
 import '../controllers/named_lists_controller.dart';
 import '../models/named_list.dart';
-import '../services/named_lists_sync_service.dart';
-import '../services/shared_list_service.dart';
 import '../services/imdb_list_import.dart';
 import '../services/tmdb_list_import.dart';
 
-/// The user's named lists, local for now. Mirrors BookmarkProvider: the
-/// provider owns the in-memory copy and every change goes through the
-/// store first, then reloads, so the screen never shows a write that did
-/// not land. Sync arrives in Phase 2, in its own service and its own
-/// collection, and touches nothing here except through these methods.
+/// The user's named lists, kept on this device only. Mirrors
+/// BookmarkProvider: the provider owns the in-memory copy and every
+/// change goes through the store first, then reloads, so the screen
+/// never shows a write that did not land.
 class NamedListsProvider extends ChangeNotifier {
   NamedListsProvider({NamedListsStore? store})
-      : _store = store ?? SqfliteNamedListsStore() {
-    // Guarded: sync service requires Firebase; skip if unavailable.
-    try {
-      NamedListsSyncService.instance.statusNotifier
-          .addListener(_onSyncStatusChanged);
-    } catch (_) {}
-  }
+      : _store = store ?? SqfliteNamedListsStore();
 
   final NamedListsStore _store;
 
@@ -33,35 +22,6 @@ class NamedListsProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
-
-  void _onSyncStatusChanged() {
-    try {
-      final status = NamedListsSyncService.instance.statusNotifier.value;
-      if (status == NamedListsSyncStatus.success) {
-        fetchLists();
-      }
-    } catch (_) {}
-  }
-
-  /// A sync push is best-effort: Firebase missing must never break a
-  /// local write, so a failing push is swallowed here and retried by
-  /// the next change or auto-sync.
-  void _notifySync() {
-    try {
-      NamedListsSyncService.instance.onListsChanged();
-    } catch (_) {}
-  }
-
-  /// Republishes a shared list after a local change, so the public
-  /// snapshot never goes stale behind the link. Best-effort like a
-  /// sync push: a failed refresh must never break the local write.
-  void _refreshShared(String listId) {
-    try {
-      final list = listById(listId);
-      if (list == null) return;
-      unawaited(SharedListService.instance.refreshIfPublic(list));
-    } catch (_) {}
-  }
 
   Future<void> fetchLists() async {
     _isLoading = true;
@@ -83,7 +43,6 @@ class NamedListsProvider extends ChangeNotifier {
       description: description.trim(),
     );
     await fetchLists();
-    _notifySync();
     return list;
   }
 
@@ -92,7 +51,6 @@ class NamedListsProvider extends ChangeNotifier {
     if (trimmed.isEmpty) return;
     await _store.renameList(id, trimmed);
     await fetchLists();
-    _notifySync();
   }
 
   /// Saves a list's name and description together, as the edit dialog
@@ -106,31 +64,20 @@ class NamedListsProvider extends ChangeNotifier {
     if (trimmed.isEmpty) return;
     await _store.updateListDetails(id, trimmed, description.trim());
     await fetchLists();
-    _notifySync();
-    _refreshShared(id);
   }
 
   /// Sets a list's cover (beta89 item 6): [kind] is one of the
   /// [NamedList.coverKind*] constants, [value] the TMDB image path or
   /// local file path it needs, or both null to go back to the default
-  /// first-poster cover. The change syncs and republishes like a rename.
+  /// first-poster cover.
   Future<void> setCover(String id, {String? kind, String? value}) async {
     await _store.setCover(id, kind, value);
     await fetchLists();
-    _notifySync();
-    _refreshShared(id);
   }
 
   Future<void> deleteList(String id) async {
     await _store.deleteList(id);
     await fetchLists();
-    try {
-      await NamedListsSyncService.instance.deleteListFromCloud(id);
-    } catch (_) {}
-    try {
-      await SharedListService.instance.unpublish(id);
-    } catch (_) {}
-    _notifySync();
   }
 
   /// Adds [item] to the list, or does nothing when it is already there.
@@ -138,8 +85,6 @@ class NamedListsProvider extends ChangeNotifier {
     if (item.id < 0) return;
     await _store.insertItem(listId, NamedListItem.fromMediaItem(item));
     await fetchLists();
-    _notifySync();
-    _refreshShared(listId);
   }
 
   Future<void> removeFromList(
@@ -149,34 +94,6 @@ class NamedListsProvider extends ChangeNotifier {
   ) async {
     await _store.deleteItem(listId, kind, tmdbId);
     await fetchLists();
-    try {
-      await NamedListsSyncService.instance
-          .deleteItemFromCloud(listId, kind, tmdbId);
-    } catch (_) {}
-    _notifySync();
-    _refreshShared(listId);
-  }
-
-  /// Saves someone else's shared list as the viewer's own: the same
-  /// name when it is free, otherwise the name with a " (copy)" suffix
-  /// that counts up. Returns the created list, or null for a blank
-  /// name. The copy syncs like any list the viewer made themselves.
-  Future<NamedList?> saveSharedCopy(SharedListSnapshot shared) async {
-    final name = SharedListService.copyNameFor(
-      _lists.map((list) => list.name),
-      shared.list.name,
-    );
-    if (name.trim().isEmpty) return null;
-    final created = await _store.insertList(
-      name,
-      description: shared.list.description,
-    );
-    for (final item in shared.list.items) {
-      await _store.insertItem(created.id, item);
-    }
-    await fetchLists();
-    _notifySync();
-    return created;
   }
 
   /// The lists [item] is already in, for the add-to-list sheet's ticks.
@@ -217,7 +134,6 @@ class NamedListsProvider extends ChangeNotifier {
       await _store.insertItem(list.id, item);
     }
     await fetchLists();
-    _notifySync();
     return list;
   }
 
@@ -250,7 +166,6 @@ class NamedListsProvider extends ChangeNotifier {
       await _store.insertItem(list.id, item);
     }
     await fetchLists();
-    _notifySync();
     return list;
   }
 
@@ -278,14 +193,5 @@ class NamedListsProvider extends ChangeNotifier {
       );
     }
     throw const TmdbListImportException(TmdbListImportError.invalidLink);
-  }
-
-  @override
-  void dispose() {
-    try {
-      NamedListsSyncService.instance.statusNotifier
-          .removeListener(_onSyncStatusChanged);
-    } catch (_) {}
-    super.dispose();
   }
 }

@@ -10,7 +10,6 @@ import 'package:flixquest/models/tv_stream_metadata.dart';
 import 'package:flixquest/provider/recently_watched_provider.dart';
 import 'package:flixquest/provider/settings_provider.dart';
 import 'package:flixquest/screens/common/player/player_data_management.dart';
-import 'package:flixquest/services/recently_watched_sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';

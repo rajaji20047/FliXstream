@@ -29,7 +29,6 @@ import '../screens/tv_new_and_hot_screen.dart';
 import '../screens/tv_library_screen.dart';
 import '../screens/tv_live_screen.dart';
 import '../screens/tv_media_details_screen.dart';
-import '../screens/tv_profile_screen.dart';
 import '../screens/tv_search_screen.dart';
 import '../screens/tv_settings_screen.dart';
 import '../screens/tv_wellness_screen.dart';
@@ -103,11 +102,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
             icon: PhosphorIcons.chartDonut(),
             selectedIcon: PhosphorIcons.chartDonut(PhosphorIconsStyle.fill)),
         TvNavigationDestination(
-            id: 'profile',
-            label: tr('profile'),
-            icon: PhosphorIcons.user(),
-            selectedIcon: PhosphorIcons.user(PhosphorIconsStyle.fill)),
-        TvNavigationDestination(
             id: 'settings',
             label: tr('settings'),
             icon: PhosphorIcons.gear(),
@@ -165,11 +159,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
     LiveChannelFocus.pending.addListener(_showRequestedChannel);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<SettingsProvider>().analytics.trackNavigation(
-            destination: _selectedDestinationId.value,
-            surface: 'tv',
-            source: 'restored',
-          );
       // A link can be what started the app, before there was a shell to hear it.
       _showRequestedChannel();
     });
@@ -207,10 +196,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
   void _selectDestination(String destinationId) {
     if (_selectedDestinationId.value == destinationId) return;
     setState(() => _selectedDestinationId.value = destinationId);
-    context.read<SettingsProvider>().analytics.trackNavigation(
-          destination: destinationId,
-          surface: 'tv',
-        );
     unawaited(_sessionState.rememberTelevisionDestination(destinationId));
   }
 
@@ -222,11 +207,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
     }
     if (_selectedDestinationId.value == 'home') return false;
     setState(() => _selectedDestinationId.value = 'home');
-    context.read<SettingsProvider>().analytics.trackNavigation(
-          destination: 'home',
-          surface: 'tv',
-          source: 'back',
-        );
     unawaited(_sessionState.rememberTelevisionDestination('home'));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _layoutKey.currentState?.focusRail('home');
@@ -490,10 +470,6 @@ class _TvHomeShellState extends State<TvHomeShell> with RestorationMixin {
           focusController: focusController,
         ),
       'wellness' => TvWellnessScreen(
-          metrics: metrics,
-          focusController: focusController,
-        ),
-      'profile' => TvProfileScreen(
           metrics: metrics,
           focusController: focusController,
         ),

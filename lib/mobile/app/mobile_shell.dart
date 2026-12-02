@@ -9,7 +9,6 @@ import '../../design/app_palette.dart';
 import '../../design/app_tokens.dart';
 import '../../provider/settings_provider.dart';
 import '../../services/app_session_state_store.dart';
-import '../../services/firebase_analytics_service.dart';
 import '../screens/discover_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/my_flixquest_screen.dart';
@@ -78,18 +77,6 @@ class _MobileShellState extends State<MobileShell> with RestorationMixin {
       initialHomeFilter: homeFilterForDefault(defaultHome),
     )..addListener(_onTabChanged);
     _page = PageController(initialPage: initial.index);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<SettingsProvider>().analytics.trackNavigation(
-            destination: _tabs.current.id,
-            surface: 'standard',
-            source: 'restored',
-          );
-      // Beta100 item 1: Firebase screen view for the restored tab
-      // (static tab id, never a title).
-      unawaited(
-          FirebaseAnalyticsService.instance.logScreenView(_tabs.current.id));
-    });
   }
 
   @override
@@ -109,12 +96,6 @@ class _MobileShellState extends State<MobileShell> with RestorationMixin {
     if (_restoredTab.value == tab.id) return;
     setState(() => _restoredTab.value = tab.id);
     _goToPage(tab.index);
-    context
-        .read<SettingsProvider>()
-        .analytics
-        .trackNavigation(destination: tab.id, surface: 'standard');
-    // Beta100 item 1: Firebase screen view for the selected tab.
-    unawaited(FirebaseAnalyticsService.instance.logScreenView(tab.id));
     unawaited(_session.rememberHandheldDestination(tab.id));
   }
 

@@ -25,7 +25,6 @@ import '../../tv/widgets/tv_dialog.dart';
 import '../../tv/widgets/tv_loading_skeletons.dart';
 import '../../tv/widgets/tv_update_widgets.dart';
 import '../../provider/app_dependency_provider.dart';
-import '../../provider/settings_provider.dart';
 import '../../services/globle_method.dart';
 import '../../services/app_update_service.dart';
 import '../../widgets/liquid_glass.dart';
@@ -542,12 +541,6 @@ class _DownloadCard extends StatelessWidget {
             if (status == DownloadStatus.completed) {
               onOpen(url);
             } else {
-              if (status == null) {
-                context
-                    .read<SettingsProvider>()
-                    .analytics
-                    .trackAppUpdateDownload(appVersion);
-              }
               onToggle(url);
             }
           }),
@@ -1349,10 +1342,6 @@ class _UpdateActionBar extends StatelessWidget {
           icon: PhosphorIcons.downloadSimple(),
           label: tr('update_download'),
           onPressed: () {
-            context
-                .read<SettingsProvider>()
-                .analytics
-                .trackAppUpdateDownload(appVersion);
             onToggle(url);
           },
         ),

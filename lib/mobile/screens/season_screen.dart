@@ -112,10 +112,6 @@ class _SeasonScreenState extends State<SeasonScreen>
     _credits = _source.seasonCredits(_seriesId, _season)..ignore();
     _videos = _source.seasonVideos(_seriesId, _season)..ignore();
     _images = _source.seasonImages(_seriesId, _season)..ignore();
-    context.read<SettingsProvider>().analytics.trackSeasonDetailView(
-          tvName: widget.series.title,
-          seasonNumber: _season,
-        );
   }
 
   /// A season's episodes, fetched once; a failure is forgotten so Retry

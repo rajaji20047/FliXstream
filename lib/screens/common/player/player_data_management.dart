@@ -28,10 +28,9 @@ class PlayerDataManagement {
     required BetterPlayerController betterPlayerController,
     required int duration,
     required MovieStreamMetadata movieMetadata,
-    // The provider actually playing, so the synced row carries it to other
-    // devices (see the sticky seeder in recently_watched_sync_service).
-    // Null means unknown and seeds no sticky; it never clears a provider
-    // already on the row, because the cloud map omits a null provider.
+    // The provider actually playing, saved on the local row. Null means
+    // unknown and seeds no sticky; it never clears a provider already
+    // on the row, because the map omits a null provider.
     String? providerCode,
   }) async {
     // Beta118 diagnostics: every exit of this save logs, so an on-device

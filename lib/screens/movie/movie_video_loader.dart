@@ -191,11 +191,6 @@ class _MovieVideoLoaderState extends State<MovieVideoLoader> {
         );
         if (!mounted) return;
         if (selectedDownloadProvider == null) {
-          settings.analytics.trackDownload(
-            action: 'provider_selection',
-            mediaType: 'movie',
-            outcome: 'cancelled',
-          );
           Navigator.pop(context, false);
           return;
         }
@@ -313,13 +308,6 @@ class _MovieVideoLoaderState extends State<MovieVideoLoader> {
           return;
         }
         if (!isUnreleased) {
-          Provider.of<SettingsProvider>(context, listen: false)
-              .analytics
-              .trackMovieWatched(
-                movieName: _metadata.movieName,
-                movieId: _metadata.movieId,
-                isAdult: _metadata.isAdult ?? 'unknown',
-              );
         }
 
         await recommendationsFetch;
@@ -454,18 +442,6 @@ class _MovieVideoLoaderState extends State<MovieVideoLoader> {
             0;
         final providerSucceeded =
             result.success && result.videoLinks?.isNotEmpty == true;
-        settings.analytics.trackProviderAttempt(
-          mediaType: 'movie',
-          contentId: _metadata.movieId,
-          contentTitle: _metadata.movieName,
-          provider: provider.displayName,
-          purpose: widget.download ? 'download' : 'playback',
-          success: providerSucceeded,
-          durationMs: durationMs,
-          sourceCount: result.videoLinks?.length ?? 0,
-          subtitleCount: result.subtitleLinks?.length ?? 0,
-          error: result.errorMessage,
-        );
         final providerIndex = videoProviders.indexWhere(
           (candidate) => candidate.codeName == provider.codeName,
         );
@@ -552,12 +528,6 @@ class _MovieVideoLoaderState extends State<MovieVideoLoader> {
     estimatedSizes.dispose();
     if (!mounted) return;
     if (quality == null) {
-      settings.analytics.trackDownload(
-        action: 'resolution_selection',
-        mediaType: 'movie',
-        outcome: 'cancelled',
-        provider: providerName,
-      );
       Navigator.pop(context, false);
       return;
     }
@@ -612,25 +582,10 @@ class _MovieVideoLoaderState extends State<MovieVideoLoader> {
               subtitleTrackHeaders: subtitleTrack?.headers ?? const {},
             ),
           );
-      settings.analytics.trackDownload(
-        action: 'enqueue',
-        mediaType: 'movie',
-        outcome: 'success',
-        provider: providerName,
-        quality: quality,
-      );
       if (mounted) {
         Navigator.pop(context, true);
       }
     } catch (error) {
-      settings.analytics.trackDownload(
-        action: 'enqueue',
-        mediaType: 'movie',
-        outcome: isAlreadyDownloaded(error) ? 'already_downloaded' : 'error',
-        provider: providerName,
-        quality: quality,
-        error: error.toString(),
-      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

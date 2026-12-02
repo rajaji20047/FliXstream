@@ -15,8 +15,6 @@ import '../../models/live_tv.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../provider/settings_provider.dart';
 import '../../screens/common/live_player.dart';
-import '../../services/analytics_service.dart';
-import '../../services/firebase_analytics_service.dart';
 import '../../services/daddylive_service.dart';
 import '../../services/dlhd_browser_session.dart';
 import '../../services/live_channel_focus.dart';
@@ -49,7 +47,6 @@ class TvLiveScreen extends StatefulWidget {
 }
 
 class _TvLiveScreenState extends State<TvLiveScreen> {
-  static const _analyticsSurface = 'tv';
   static final _backKeys = <LogicalKeyboardKey>{
     LogicalKeyboardKey.escape,
     LogicalKeyboardKey.goBack,
@@ -97,7 +94,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
   // Only the first load covers the screen; a source switched to later loads
   // under the controls, which keep the remote's focus.
   bool _loadedOnce = false;
-  Timer? _searchAnalyticsDebounce;
 
   @override
   void initState() {
@@ -117,13 +113,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
       }
       if (!mounted) return;
       setState(() => _source = source);
-      _analytics.trackLiveTVScreenOpened(
-        surface: _analyticsSurface,
-        provider: source.analyticsName,
-      );
-      // Beta100 item 1: Firebase screen view (static name, no titles).
-      unawaited(FirebaseAnalyticsService.instance
-          .logScreenView('live_tv', screenClass: 'tv'));
       // Journey log: the app version proves which build is installed.
       logLiveTvJourney(
         'screen opened: source=${source.analyticsName} '
@@ -161,13 +150,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
     await _sportsDatabase.setPreferredSports(sports);
     if (!mounted) return;
     setState(() => _preferredSports = sports);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      action: 'preferred_sports_changed',
-      value: sports.isEmpty ? 'none' : (sports.toList()..sort()).join(','),
-      resultCount: sports.length,
-    );
   }
 
   void _onChannelFocusRequested() {
@@ -239,7 +221,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
   void dispose() {
     LiveChannelFocus.pending.removeListener(_onChannelFocusRequested);
     widget.focusController?.detach(this);
-    _searchAnalyticsDebounce?.cancel();
     _dlhdBrowserSession.dispose();
     for (final service in _services.values) {
       service.close();
@@ -272,8 +253,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
       unawaited(service.warmUpBrowser(channels.first.id));
     }
   }
-
-  AnalyticsService get _analytics => context.read<SettingsProvider>().analytics;
 
   Future<void> _load({bool refresh = false}) async {
     final stopwatch = Stopwatch()..start();
@@ -322,16 +301,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
         'channels=${channels.length} cacheHit=$cacheHit '
         '${stopwatch.elapsedMilliseconds}ms',
       );
-      _analytics.trackLiveTVCatalogLoad(
-        surface: _analyticsSurface,
-        provider: source.analyticsName,
-        refresh: refresh,
-        cacheHit: cacheHit,
-        success: true,
-        durationMs: stopwatch.elapsedMilliseconds,
-        channelCount: channels.length,
-        epgDayCount: epg?.days.length ?? 0,
-      );
     } catch (error) {
       final cached = await database.getCachedChannels();
       final cachedEpg = await database.getCachedEpg();
@@ -346,18 +315,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
         _loadedOnce = true;
         _error = cached.isEmpty ? friendlyLiveTvError(error) : null;
       });
-      _analytics.trackLiveTVCatalogLoad(
-        surface: _analyticsSurface,
-        provider: source.analyticsName,
-        refresh: refresh,
-        cacheHit: cacheHit,
-        success: false,
-        fallbackToCache: cached.isNotEmpty,
-        durationMs: stopwatch.elapsedMilliseconds,
-        channelCount: cached.length,
-        epgDayCount: cachedEpg?.days.length ?? 0,
-        error: error.toString(),
-      );
       logLiveTvJourney(
         'catalog failed: source=${source.analyticsName} '
         'error=${liveTvErrorSummary(error)} fallbackCache=${cached.length}',
@@ -482,13 +439,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
         _favorites.remove(channel.id);
       }
     });
-    _analytics.trackLiveTVFavorite(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      channelId: channel.id,
-      channelName: channel.name,
-      added: value,
-    );
   }
 
   Future<void> _play(Channel channel) async {
@@ -507,19 +457,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
       final stream = await service.getStream(channel.id);
       await database.addRecent(channel.id);
       if (!mounted) return;
-      _analytics.trackLiveTVChannelView(
-        channelName: channel.name,
-        streamId: channel.id,
-      );
-      _analytics.trackLiveTVStreamResolution(
-        surface: _analyticsSurface,
-        provider: source.analyticsName,
-        channelId: channel.id,
-        channelName: channel.name,
-        outcome: 'success',
-        durationMs: stopwatch.elapsedMilliseconds,
-        source: _view.name,
-      );
       if (!mounted) return;
       final theme = Theme.of(context);
       await Navigator.of(context).push<void>(
@@ -543,8 +480,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
               initialChannelId: channel.id,
               service: service,
               source: source,
-              analytics: _analytics,
-              analyticsSurface: _analyticsSurface,
               scraperApiUrl:
                   context.read<AppDependencyProvider>().flixquestAPIURL,
               onChannelSwitch: (switched) => database.addRecent(switched.id),
@@ -557,16 +492,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
       final recent = await database.getRecentIds();
       if (mounted && source == _source) setState(() => _recent = recent);
     } catch (error) {
-      _analytics.trackLiveTVStreamResolution(
-        surface: _analyticsSurface,
-        provider: source.analyticsName,
-        channelId: channel.id,
-        channelName: channel.name,
-        outcome: 'error',
-        durationMs: stopwatch.elapsedMilliseconds,
-        source: _view.name,
-        error: error.toString(),
-      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(friendlyLiveTvError(error))),
@@ -579,19 +504,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
 
   void _onSearchChanged(String value) {
     setState(() => _query = value);
-    _searchAnalyticsDebounce?.cancel();
-    _searchAnalyticsDebounce = Timer(const Duration(milliseconds: 750), () {
-      if (!mounted || value != _query) return;
-      _analytics.trackLiveTVInteraction(
-        surface: _analyticsSurface,
-        provider: _source.analyticsName,
-        action: 'search',
-        value: _view.name,
-        resultCount: _view == _TvLiveMode.channels
-            ? _visible.length
-            : _visibleEventCount,
-      );
-    });
   }
 
   // The search keyboard.
@@ -679,12 +591,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
   void _selectMode(_TvLiveMode mode) {
     if (mode == _mode) return;
     setState(() => _mode = mode);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      action: 'view_changed',
-      value: mode.name,
-    );
   }
 
   /// Shows [source]'s channels and schedule in place of the current ones.
@@ -702,12 +608,6 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
       _epg = null;
     });
     unawaited(source.remember());
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: source.analyticsName,
-      action: 'source_changed',
-      value: source.id,
-    );
     logLiveTvJourney('source changed: ${source.analyticsName}');
     _load();
   }
@@ -715,37 +615,16 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
   void _selectScope(_TvLiveScope scope) {
     if (scope == _scope) return;
     setState(() => _scope = scope);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      action: 'collection_changed',
-      value: scope.name,
-      resultCount: _visible.length,
-    );
   }
 
   void _selectLetter(String? letter) {
     if (letter == _activeLetter) return;
     setState(() => _letter = letter);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      action: 'letter_changed',
-      value: letter ?? 'all',
-      resultCount: _visible.length,
-    );
   }
 
   void _selectCategory(String? category) {
     if (category == _category) return;
     setState(() => _category = category);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      action: 'category_changed',
-      value: category ?? 'all',
-      resultCount: _visible.length,
-    );
   }
 
   String _eventKey(String section, DaddyLiveEpgEvent event) =>
@@ -760,25 +639,11 @@ class _TvLiveScreenState extends State<TvLiveScreen> {
   void _selectSport(String? sport) {
     if (sport == _activeSport) return;
     setState(() => _sport = sport);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      action: 'schedule_sport_changed',
-      value: sport ?? 'all',
-      resultCount: _visibleEventCount,
-    );
   }
 
   void _selectDay(int index) {
     if (index == _selectedDayIndex) return;
     setState(() => _selectedDayIndex = index);
-    _analytics.trackLiveTVInteraction(
-      surface: _analyticsSurface,
-      provider: _source.analyticsName,
-      action: 'schedule_day_changed',
-      value: _epg?.days[index].label,
-      resultCount: _visibleEventCount,
-    );
   }
 
   @override

@@ -1,77 +1,7 @@
 import 'package:flixquest/models/recently_watched.dart';
-import 'package:flixquest/services/recently_watched_sync_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('resolveCloudWinners', () {
-    test('pulls a cloud row whose progress is newer than the local copy', () {
-      final winners = resolveCloudWinners(
-        cloudVersions: <int, int>{550: 2000},
-        localVersions: <int, int>{550: 1000},
-      );
-
-      expect(winners, <int>{550});
-    });
-
-    test('keeps the local row when it was written more recently', () {
-      final winners = resolveCloudWinners(
-        cloudVersions: <int, int>{550: 1000},
-        localVersions: <int, int>{550: 2000},
-      );
-
-      expect(winners, isEmpty);
-    });
-
-    test('keeps the local row on an identical stamp so a tie is not rewritten',
-        () {
-      final winners = resolveCloudWinners(
-        cloudVersions: <int, int>{550: 1500},
-        localVersions: <int, int>{550: 1500},
-      );
-
-      expect(winners, isEmpty);
-    });
-
-    test('pulls a live row this device has never seen', () {
-      final winners = resolveCloudWinners(
-        cloudVersions: <int, int>{550: 1000},
-        localVersions: <int, int>{},
-      );
-
-      expect(winners, <int>{550});
-    });
-
-    test('a newer cloud tombstone removes a locally visible row', () {
-      final winners = resolveCloudWinners(
-        cloudVersions: <int, int>{550: 2000},
-        localVersions: <int, int>{550: 1000},
-        cloudDeleted: <int>{550},
-      );
-
-      expect(winners, <int>{550});
-    });
-
-    test('an older cloud tombstone loses to fresh local progress', () {
-      final winners = resolveCloudWinners(
-        cloudVersions: <int, int>{550: 1000},
-        localVersions: <int, int>{550: 3000},
-        cloudDeleted: <int>{550},
-      );
-
-      expect(winners, isEmpty);
-    });
-
-    test('skips tombstones for rows this device never stored', () {
-      final winners = resolveCloudWinners(
-        cloudVersions: <int, int>{550: 2000, 66732: 2000},
-        localVersions: <int, int>{},
-        cloudDeleted: <int>{550},
-      );
-
-      expect(winners, <int>{66732});
-    });
-  });
-
   group('RecentMovie sync fields', () {
     RecentMovie buildMovie({int? updatedAtUtc, int? deletedAtUtc}) => RecentMovie(
           backdropPath: '/backdrop.jpg',

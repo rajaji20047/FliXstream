@@ -11,10 +11,7 @@ void main() {
 
     expect(dotenv.isInitialized, isTrue);
     expect(dotenv.env['TMDB_API_KEY'], AppSecrets.tmdbApiKey);
-    expect(dotenv.env['MIXPANEL_API_KEY'], AppSecrets.mixpanelApiKey);
     expect(dotenv.env['FLIXQUEST_API_URL'], AppSecrets.flixquestApiUrl);
-    expect(dotenv.env['LARAVEL_API_URL'], AppSecrets.laravelApiUrl);
-    expect(dotenv.env['ONESIGNAL_APP_ID'], AppSecrets.oneSignalAppId);
   });
 
   test('install keeps required keys present even when empty', () {
@@ -40,10 +37,7 @@ void main() {
       final env = read('.env');
       final compiled = <String, String>{
         'TMDB_API_KEY': AppSecrets.tmdbApiKey,
-        'MIXPANEL_API_KEY': AppSecrets.mixpanelApiKey,
         'FLIXQUEST_API_URL': AppSecrets.flixquestApiUrl,
-        'LARAVEL_API_URL': AppSecrets.laravelApiUrl,
-        'ONESIGNAL_APP_ID': AppSecrets.oneSignalAppId,
       };
       for (final entry in compiled.entries) {
         // Compared as a boolean so a failure can't print a secret.

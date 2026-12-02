@@ -102,11 +102,6 @@ class _TvPersonScreenState extends State<TvPersonScreen> {
     }
     if (!_tracked) {
       _tracked = true;
-      settings.analytics.trackPersonPageView(
-        personName: widget.name,
-        personId: widget.personId,
-        isAdult: widget.isAdult,
-      );
     }
   }
 

@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../constants/app_constants.dart';
-import '../services/analytics_service.dart';
 
 String episodeSeasonFormatter(int episodeNumber, int seasonNumber) {
   String formattedSeason =
@@ -104,10 +103,10 @@ void fileDelete() async {
 
 int totalStreamingDuration = 0; // Keep track of the total streaming duration
 
-// Function to update and log the aggregate streaming duration
+// Function to update the aggregate streaming duration.
+// (Previously also reported it to analytics; now local-only.)
 void updateAndLogTotalStreamingDuration(int durationInSeconds) {
   totalStreamingDuration += durationInSeconds;
-  AnalyticsService.instance.trackStreamingDuration(totalStreamingDuration);
 }
 
 String generateCacheKey() {

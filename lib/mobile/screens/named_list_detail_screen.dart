@@ -177,7 +177,7 @@ class NamedListDetailScreen extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
                           // Beta90 item 9: every header action — back,
-                          // cover, share, rename, delete — sits in its
+                          // cover, rename, delete — sits in its
                           // own glass circle (40dp, the beta89 header
                           // standard), never a bare icon.
                           GlassRoundButton(
@@ -187,15 +187,6 @@ class NamedListDetailScreen extends StatelessWidget {
                             tooltip: tr('change_cover'),
                             onPressed: () =>
                                 showChangeCoverSheet(context, list),
-                          ),
-                          const SizedBox(width: AppSpace.sm),
-                          GlassRoundButton(
-                            glass: true,
-                            size: 40,
-                            icon: PhosphorIcons.shareNetwork(),
-                            tooltip: tr('share_list'),
-                            onPressed: () =>
-                                showListShareSheet(context, list),
                           ),
                           const SizedBox(width: AppSpace.sm),
                           GlassRoundButton(

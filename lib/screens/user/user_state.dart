@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -8,12 +7,8 @@ import '../../flixquest_main.dart';
 import '../../preferences/app_dependency_preferences.dart';
 import '../../provider/app_dependency_provider.dart';
 import '../../services/app_update_service.dart';
-import '../../services/auth_session_controller.dart';
 import '../../tv/app/tv_home_shell.dart';
 import '../../tv/platform/device_presentation.dart';
-import '../../tv/platform/tv_debug_options.dart';
-import '../../tv/screens/tv_landing_screen.dart';
-import '../common/landing_screen.dart';
 import '../common/update_screen.dart';
 
 class UserState extends StatefulWidget {
@@ -127,55 +122,19 @@ class _UserStateState extends State<UserState> {
       }
     }
 
-    final authSession = AuthSessionController.instance..initialize();
-    return AuthStateRouter(
-      userIdListenable: authSession.userId,
-      builder: (context, isAuthenticated) {
-        final previewTvHome =
-            widget.devicePresentation == DevicePresentation.television &&
-                TvDebugOptions.previewHomeShell;
-        // JioFix: Firebase is now wired with a real project, so the auth
-        // gate follows the actual session. Signed-out users land on the
-        // login screen; guests and signed-in users go straight home.
-        return presentationShellFor(
-          devicePresentation: widget.devicePresentation,
-          isAuthenticated: isAuthenticated,
-        );
-      },
-    );
-  }
-}
-
-class AuthStateRouter extends StatelessWidget {
-  const AuthStateRouter({
-    required this.userIdListenable,
-    required this.builder,
-    super.key,
-  });
-
-  final ValueListenable<String?> userIdListenable;
-  final Widget Function(BuildContext context, bool isAuthenticated) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<String?>(
-      valueListenable: userIdListenable,
-      builder: (context, userId, _) => KeyedSubtree(
-        key: ValueKey(userId ?? 'signed-out'),
-        child: builder(context, userId != null),
-      ),
+    // No sign-in any more: the app always opens straight into the home
+    // shell for the current device presentation.
+    return presentationShellFor(
+      devicePresentation: widget.devicePresentation,
     );
   }
 }
 
 Widget presentationShellFor({
   required DevicePresentation devicePresentation,
-  required bool isAuthenticated,
 }) {
-  return switch ((devicePresentation, isAuthenticated)) {
-    (DevicePresentation.television, true) => const TvHomeShell(),
-    (DevicePresentation.television, false) => const TvLandingScreen(),
-    (DevicePresentation.handheld, true) => const FlixQuestHomePage(),
-    (DevicePresentation.handheld, false) => const LandingScreen(),
+  return switch (devicePresentation) {
+    DevicePresentation.television => const TvHomeShell(),
+    DevicePresentation.handheld => const FlixQuestHomePage(),
   };
 }

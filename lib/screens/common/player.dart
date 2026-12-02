@@ -42,7 +42,6 @@ import '../../services/stream_intro_service.dart';
 import '../../services/introdb_service.dart';
 import '../../services/offline_download_service.dart';
 import '../../services/playback_preference_store.dart';
-import '../../services/playback_prefs_sync_service.dart';
 import '../../services/playback_wake_lock.dart';
 import '../../services/stream_size_estimator.dart';
 import '../movie/movie_video_loader.dart';
@@ -59,10 +58,6 @@ import 'player/player_movie_recommendations.dart';
 import 'player/player_next_episode_policy.dart';
 import 'player/player_sheet_ui.dart';
 import 'player/player_feedback_ui.dart';
-import 'player/stream_feedback_prompt.dart';
-import '../../services/stream_feedback_session.dart';
-import '../../services/stream_feedback_service.dart';
-import '../../services/automatic_stream_report.dart';
 import '../../services/streaming_dnd_service.dart';
 import '../../design/app_tokens.dart';
 import 'player/player_watch_page.dart';
@@ -206,12 +201,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   late final List<EpisodeMetadata> _contentMenuEpisodes;
   late final List<SeasonMetadata> _contentMenuSeasons;
   int duration = 0;
-  final _feedbackSession = StreamFeedbackSession();
-  final _automaticStreamReport = AutomaticStreamReport();
-  final _feedbackConnection = StreamFeedbackConnection();
   bool _exitingPlayer = false;
-  String _automaticReportEndReason = 'route_disposed';
-  int _feedbackSourceSwitches = 0;
 
   final GlobalKey _betterPlayerKey = GlobalKey();
 
@@ -334,24 +324,15 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   /// the one worth remembering — apart from its own applies.
   int? _lastAppliedQualityHeight;
 
-  /// Cross-device audio-language sync (language only; quality stays
-  /// local). Constructing it touches no Firebase: the first real cloud
-  /// call resolves it, and every call degrades to local-only on failure.
-  final PlaybackPrefsSyncService _playbackPrefsSync =
-      PlaybackPrefsSyncService.instance;
-
   /// True only while [_applySavedPlaybackPreferences] is applying a
   /// restored pick via setAudioTrack. The changedAudioTrack event fires
   /// synchronously inside that call, so the handler can tell a restore
-  /// apart from a genuine pick: a restore must neither re-stamp the
-  /// pick with "now" (which would let it beat a newer pick from
-  /// another device) nor push it back to the cloud.
+  /// apart from a genuine pick: a restore must not re-save the pick.
   bool _restoringSavedAudio = false;
   bool _isContentMenuOpen = false;
 
   @override
   void initState() {
-    _feedbackConnection.start();
     settings = Provider.of<SettingsProvider>(context, listen: false);
     _streamingDnd =
         StreamingDndSession(settings, television: widget.useTvControls);
@@ -745,7 +726,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       if (!_preRollActive) unawaited(_loadIntroDbTimings());
     } catch (error) {
       _preRollActive = false;
-      _feedbackSession.recordFailure();
       debugPrint('[Player] Initial stream setup failed: $error');
     }
   }
@@ -785,14 +765,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       DateTime.now().difference(_analyticsSessionStartedAt).inMilliseconds;
 
   void _onAnalyticsPlayerEvent(BetterPlayerEvent event) {
-    final feedbackValue = _betterPlayerController.videoPlayerController?.value;
-    _feedbackSession.onEvent(
-      event,
-      isAd: _preRollActive,
-      isPlaying: feedbackValue?.isPlaying ?? false,
-      isBuffering: feedbackValue?.isBuffering ?? false,
-      totalBytes: _betterPlayerController.networkBytesTransferred,
-    );
     switch (event.betterPlayerEventType) {
       case BetterPlayerEventType.initialized:
         duration = _betterPlayerController
@@ -809,19 +781,13 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         if (contentAfterPreRoll) {
           // The content behind a pre-roll is its first initialization, not a
           // provider switch or recovery.
-          _trackPlaybackEvent('content_initialized');
-          if (_recentInsertPending) {
+            if (_recentInsertPending) {
             _recentInsertPending = false;
             _saveRecentProgress();
           }
           break;
         }
         _analyticsInitializationCount++;
-        _trackPlaybackEvent(
-          _analyticsInitializationCount == 1 ? 'initialized' : 'reinitialized',
-          startupMs:
-              _analyticsInitializationCount == 1 ? _analyticsElapsedMs : null,
-        );
         break;
       case BetterPlayerEventType.preRollEnded:
         _preRollActive = false;
@@ -834,7 +800,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         // the content has not been prepared yet.
         _awaitingContentAfterPreRoll = true;
         duration = 0;
-        _trackPlaybackEvent('pre_roll_ended');
         if (_betterPlayerController.videoPlayerController?.value.isPlaying ==
             true) {
           _wellnessTracker.play();
@@ -843,7 +808,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       case BetterPlayerEventType.play:
         _analyticsPlayingStartedAt ??= DateTime.now();
         if (!_preRollActive) _wellnessTracker.play();
-        _trackPlaybackEvent('play');
         _saveRecentProgress();
         _saveWellnessSession();
         break;
@@ -851,7 +815,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _analyticsWasPlayingBeforeBuffering = false;
         _stopAnalyticsWatchClock();
         _wellnessTracker.pause();
-        _trackPlaybackEvent('pause');
         _saveRecentProgress();
         _saveWellnessSession();
         break;
@@ -862,7 +825,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _wellnessTracker.pause();
         _analyticsBufferingStartedAt ??= DateTime.now();
         _analyticsBufferCount++;
-        _trackPlaybackEvent('buffering_started');
         break;
       case BetterPlayerEventType.bufferingEnd:
         final startedAt = _analyticsBufferingStartedAt;
@@ -876,7 +838,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
           _wellnessTracker.play();
         }
         _analyticsWasPlayingBeforeBuffering = false;
-        _trackPlaybackEvent('buffering_ended', bufferingMs: bufferingMs);
         break;
       case BetterPlayerEventType.exception:
         final error = event.parameters?['exception']?.toString() ??
@@ -887,7 +848,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             now.difference(_lastAnalyticsErrorAt!).inSeconds >= 10) {
           _lastAnalyticsError = error;
           _lastAnalyticsErrorAt = now;
-          _trackPlaybackEvent('error', error: error);
         }
         break;
       case BetterPlayerEventType.finished:
@@ -910,15 +870,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         _skippedIntroDbSegments.clear();
         break;
       case BetterPlayerEventType.changedResolution:
-        final name = event.parameters?['name']?.toString();
-        settings.analytics.trackQualityChanged(quality: name ?? 'automatic');
-        _trackPlaybackEvent('quality_changed', value: name ?? 'automatic');
         break;
       case BetterPlayerEventType.changedTrack:
         final height = event.parameters?['height'];
         final quality = height == null ? 'automatic' : '${height}p';
-        settings.analytics.trackQualityChanged(quality: quality);
-        _trackPlaybackEvent('quality_changed', value: quality);
         // A manual quality pick is remembered for this title. An own apply
         // (global default, restored pick) already recorded its height in
         // _lastAppliedQualityHeight before calling setTrack, so it reads
@@ -954,12 +909,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         }
         break;
       case BetterPlayerEventType.changedSubtitles:
-        final source = _betterPlayerController.betterPlayerSubtitlesSource;
-        final language = source?.type == BetterPlayerSubtitlesSourceType.none
-            ? 'off'
-            : source?.name ?? 'default';
-        settings.analytics.trackSubtitleLanguageChanged(language: language);
-        _trackPlaybackEvent('subtitle_changed', value: language);
         break;
       case BetterPlayerEventType.hideFullscreen:
         break;
@@ -1001,30 +950,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     if (!_betterPlayerControllerInitialized) return false;
     return _betterPlayerController.videoPlayerController?.value.initialized ==
         true;
-  }
-
-  void _trackPlaybackEvent(
-    String event, {
-    int? startupMs,
-    int? bufferingMs,
-    String? value,
-    String? error,
-  }) {
-    settings.analytics.trackPlaybackEvent(
-      mediaType: _analyticsMediaType,
-      contentId: _analyticsContentId,
-      contentTitle: _analyticsContentTitle,
-      surface: _analyticsSurface,
-      sessionId: _analyticsSessionId,
-      event: event,
-      sessionElapsedMs: _analyticsElapsedMs,
-      provider: _analyticsProviderName,
-      startupMs: startupMs,
-      bufferingMs: bufferingMs,
-      bufferCount: _analyticsBufferCount,
-      value: value,
-      error: error,
-    );
   }
 
   void _startPlaybackMonitor() {
@@ -1763,15 +1688,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     final movieId = widget.movieMetadata?.movieId;
     final seriesId = widget.tvMetadata?.tvId;
     if (movieId == null && seriesId == null) return;
-    // Cross-device first: a newer cloud audio pick lands in the local
-    // store before anything restores from it, so the restore below
-    // plays the newest pick from any device. The merge never throws
-    // and never touches quality, so a sync failure simply restores
-    // the local pick exactly as before.
-    await _playbackPrefsSync.syncAudioOnStart(
-      movieId: movieId,
-      seriesId: seriesId,
-    );
     if (!mounted) return;
     final pref =
         await _playbackPrefs.load(movieId: movieId, seriesId: seriesId);
@@ -1819,21 +1735,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     }
   }
 
-  /// A genuine audio pick: saved locally with one stamp, then pushed
-  /// to the cloud with that same stamp so the two copies order
-  /// identically. The cloud push never throws (signed out, rules not
-  /// yet published, offline all degrade to local-only), so a pick is
-  /// never lost because sync failed.
+  /// A genuine audio pick, saved locally with its stamp.
   Future<void> _saveAudioPreference(BetterPlayerAsmsAudioTrack track) async {
     final stampedAt = DateTime.now().toUtc();
     await _playbackPrefs.saveAudio(
-      movieId: widget.movieMetadata?.movieId,
-      seriesId: widget.tvMetadata?.tvId,
-      language: track.language,
-      label: track.label,
-      updatedAtUtc: stampedAt,
-    );
-    await _playbackPrefsSync.pushPick(
       movieId: widget.movieMetadata?.movieId,
       seriesId: widget.tvMetadata?.tvId,
       language: track.language,
@@ -2185,7 +2090,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       syncImmediately: true,
     );
 
-    _automaticReportEndReason = 'content_switch';
     // Reset playback duration timer for next content
     playbackDurationInSeconds = 0;
   }
@@ -2208,8 +2112,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   @override
   void dispose() {
     _streamingDnd.dispose();
-    _sendAutomaticStreamReport();
-    _feedbackConnection.dispose();
     _hideContentSwitchLoading();
     _betterPlayerControllerInitialized = false;
     settings.removeListener(_syncAmbientGlowSetting);
@@ -2240,19 +2142,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       _analyticsBufferingMs +=
           DateTime.now().difference(bufferingStartedAt).inMilliseconds;
     }
-    settings.analytics.trackPlaybackSessionEnded(
-      mediaType: _analyticsMediaType,
-      contentId: _analyticsContentId,
-      contentTitle: _analyticsContentTitle,
-      surface: _analyticsSurface,
-      sessionId: _analyticsSessionId,
-      durationMs: _analyticsElapsedMs,
-      watchedMs: _analyticsWatchedMs,
-      bufferingMs: _analyticsBufferingMs,
-      bufferCount: _analyticsBufferCount,
-      providerSwitchCount: _analyticsProviderSwitchCount,
-      provider: _analyticsProviderName,
-    );
     _saveWellnessSession(
       completed: _playbackCompletionHandled,
       syncImmediately: true,
@@ -2401,10 +2290,8 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       'duration=${value?.duration?.inSeconds}s',
     );
     _playbackCompletionHandled = true;
-    _feedbackSession.recordCompletion();
     _stopAnalyticsWatchClock();
     _wellnessTracker.pause();
-    _trackPlaybackEvent('finished', value: source);
     _saveWellnessSession(
       completed: true,
       syncImmediately: true,
@@ -2969,10 +2856,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         (!reload && providerCode == _currentProviderCode)) {
       return false;
     }
-    if (!reload) _feedbackSourceSwitches++;
-    final analyticsStopwatch = Stopwatch()..start();
     final providerName = _providerDisplayName(providerCode);
-    final analyticsPurpose = reload ? 'source_refresh' : 'provider_switch';
     if (reload) {
       // The cached links are the ones that stopped working.
       _loadedProviders.remove(providerCode);
@@ -3092,12 +2976,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       });
       if (!reload) {
         _analyticsProviderSwitchCount++;
-        settings.analytics.trackStreamServerChanged(
-          mediaType: _analyticsMediaType,
-          serverName: nextSource.providerName,
-          contentId: _analyticsContentId,
-          contentTitle: _analyticsContentTitle,
-        );
         // Remember a manually chosen provider per series, so the next
         // episode starts here instead of restarting from the top of the
         // provider order.
@@ -3112,40 +2990,8 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
           unawaited(settings.setLastMovieProvider(movieId, providerCode));
         }
       }
-      settings.analytics.trackProviderAttempt(
-        mediaType: _analyticsMediaType,
-        contentId: _analyticsContentId,
-        contentTitle: _analyticsContentTitle,
-        provider: nextSource.providerName,
-        purpose: analyticsPurpose,
-        success: true,
-        durationMs: analyticsStopwatch.elapsedMilliseconds,
-        sourceCount: nextSource.videoSources.length,
-        subtitleCount: nextSource.subtitles.length,
-      );
-      _trackPlaybackEvent(
-        '${analyticsPurpose}_succeeded',
-        value: nextSource.providerName,
-      );
       switched = true;
     } catch (error) {
-      settings.analytics.trackProviderAttempt(
-        mediaType: _analyticsMediaType,
-        contentId: _analyticsContentId,
-        contentTitle: _analyticsContentTitle,
-        provider: providerName,
-        purpose: analyticsPurpose,
-        success: false,
-        durationMs: analyticsStopwatch.elapsedMilliseconds,
-        sourceCount: 0,
-        subtitleCount: 0,
-        error: error.toString(),
-      );
-      _trackPlaybackEvent(
-        '${analyticsPurpose}_failed',
-        value: providerName,
-        error: error.toString(),
-      );
       debugPrint(
         '[Player] Provider ${reload ? 'refresh' : 'switch'} failed for '
         '$providerCode: $error',
@@ -3780,36 +3626,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     });
   }
 
-  StreamFeedbackContext get _streamFeedbackContext {
-    final value = _betterPlayerController.videoPlayerController?.value;
-    return StreamFeedbackContext(
-      mediaType: _analyticsMediaType,
-      surface: widget.useTvControls ? 'tv' : 'mobile',
-      tmdbId: widget.mediaType == MediaType.movie
-          ? widget.movieMetadata?.movieId
-          : widget.tvMetadata?.tvId,
-      seasonNumber: widget.tvMetadata?.seasonNumber,
-      episodeNumber: widget.tvMetadata?.episodeNumber,
-      provider: _currentProviderCode ?? 'unknown',
-      initialProvider: widget.currentProviderCode ?? 'unknown',
-      sourceSwitches: _feedbackSourceSwitches,
-      videoHeight: value?.size?.height.round(),
-      connectionType: _feedbackConnection.type,
-      networkChanges: _feedbackConnection.changes,
-    );
-  }
-
-  void _sendAutomaticStreamReport() {
-    if (!_automaticStreamReport.shouldReport) return;
-    unawaited(_automaticStreamReport.send(
-      measurement: _feedbackSession.freeze(),
-      context: _streamFeedbackContext,
-      endReason: _automaticReportEndReason,
-      fallbackNetworkBytes: _betterPlayerController.networkBytesTransferred,
-      flushNetworkUsage: _flushNetworkUsage,
-    ));
-  }
-
   void _exitPlayer() {
     if (_exitingPlayer) return;
     _exitingPlayer = true;
@@ -3818,29 +3634,10 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     if (_isVideoInitializedSafely()) {
       _saveRecentProgress();
     }
-    final measurement = _feedbackSession.freeze();
-    final reportContext = _streamFeedbackContext;
-    final metadata = reportContext.parameters;
-    // The platform flush is requested before dispose; it never holds Back.
-    final networkBytes = _flushNetworkUsage();
-    unawaited(_automaticStreamReport.send(
-      measurement: measurement,
-      context: reportContext,
-      endReason: 'user_exit',
-      fallbackNetworkBytes: _betterPlayerController.networkBytesTransferred,
-      flushNetworkUsage: () => networkBytes,
-    ));
-    final parameters = networkBytes.then((bytes) => <String, Object>{
-          ...metadata,
-          ...measurement.parameters(totalBytes: bytes),
-        });
-    scheduleStreamFeedbackAfterExit(
-      context,
-      measurement: measurement,
-      parameters: parameters,
-      onReturned: widget.onTvPlayerExit,
-    );
     Navigator.pop(context);
+    // The survey prompt used to call this after it closed; with the
+    // prompt gone the TV focus restore runs straight after the pop.
+    widget.onTvPlayerExit?.call();
   }
 
   void _showExternalPlayerSheet() {
@@ -3953,13 +3750,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
               providerName: providerName,
             ),
           );
-      settings.analytics.trackDownload(
-        action: 'enqueue_from_player',
-        mediaType: _analyticsMediaType,
-        outcome: 'success',
-        provider: providerName,
-        quality: resolution,
-      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -3967,14 +3757,6 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         ),
       );
     } catch (error) {
-      settings.analytics.trackDownload(
-        action: 'enqueue_from_player',
-        mediaType: _analyticsMediaType,
-        outcome: isAlreadyDownloaded(error) ? 'already_downloaded' : 'error',
-        provider: providerName,
-        quality: resolution,
-        error: error.toString(),
-      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

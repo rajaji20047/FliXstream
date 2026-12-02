@@ -13,9 +13,7 @@ String? _remoteTmdbApiKey;
 
 /// The TMDB API key used across all metadata and search endpoints.
 ///
-/// Initially falls back to `dotenv.env['TMDB_API_KEY']` (compiled from `.env`).
-/// If a non-empty key is fetched from Firebase Remote Config (`tmdb_api_key`),
-/// it overrides this value at runtime.
+/// Read from `dotenv.env['TMDB_API_KEY']` (compiled from `.env`).
 String get TMDB_API_KEY =>
     _remoteTmdbApiKey ?? dotenv.env['TMDB_API_KEY'] ?? '';
 
@@ -23,7 +21,6 @@ set TMDB_API_KEY(String value) {
   final trimmed = value.trim();
   _remoteTmdbApiKey = trimmed.isNotEmpty ? trimmed : null;
 }
-String mixpanelKey = dotenv.env['MIXPANEL_API_KEY']!;
 /// The image base of the TMDB endpoint the route check last proved
 /// working. Same fallback chain as [TMDB_API_BASE_URL]: when the worker
 /// hits its daily limit, posters move to Deno (then direct TMDB) with it.

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../mobile/screens/named_list_detail_screen.dart';
-import '../mobile/screens/shared_list_screen.dart';
 import '../provider/app_dependency_provider.dart';
 import '../provider/named_lists_provider.dart';
 import '../screens/common/live_tv_screen.dart';
@@ -75,7 +74,9 @@ class MediaLinkNavigationService {
       key: value,
       open: (navigator) => target is LiveChannelLink
           ? _openChannel(navigator, target)
-          : navigator.push(_route(navigator, target)),
+          : target is SharedListLink
+              ? _openSharedList(navigator, target)
+              : navigator.push(_route(navigator, target)),
     );
   }
 
@@ -111,9 +112,10 @@ class MediaLinkNavigationService {
   }
 
   /// A shared list opens as the recipient's own detail screen when
-  /// this device already holds a list with that id (the owner tapping
-  /// their own link), and as the read-only shared view otherwise.
-  static Route<void> _sharedListRoute(
+  /// this device already holds a list with that id. A list from
+  /// another device has no local copy to open any more, so the link
+  /// is unreadable here instead of opening a cloud view.
+  static void _openSharedList(
     NavigatorState navigator,
     SharedListLink target,
   ) {
@@ -124,10 +126,22 @@ class MediaLinkNavigationService {
       lists = null;
     }
     final owned = lists?.listById(target.listId);
-    return MaterialPageRoute<void>(
-      builder: (_) => owned != null
-          ? NamedListDetailScreen(listId: owned.id)
-          : SharedListScreen(listId: target.listId),
+    if (owned != null) {
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => NamedListDetailScreen(listId: owned.id),
+        ),
+      );
+      return;
+    }
+    ScaffoldMessenger.maybeOf(navigator.context)?.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        content: Text(
+          tr('link_unreadable'),
+          style: const TextStyle(fontFamily: 'Figtree'),
+        ),
+      ),
     );
   }
 
@@ -167,7 +181,8 @@ class MediaLinkNavigationService {
         ImdbNameLink() => DeepLinkRoutes.imdbName(imdbId: target.imdbId),
         LiveChannelLink() =>
           throw StateError('Live channels open via _openChannel'),
-        SharedListLink() => _sharedListRoute(navigator, target),
+        SharedListLink() =>
+          throw StateError('Shared lists open via _openSharedList'),
       };
 
   /// Text handed over with no address in it that this app knows.

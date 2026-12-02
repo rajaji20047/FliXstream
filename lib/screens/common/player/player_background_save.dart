@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
 typedef PlayerSaveErrorReporter = FutureOr<void> Function(
@@ -38,10 +37,4 @@ Future<void> _reportSaveError(
     Object error, StackTrace stackTrace, String operation) async {
   debugPrint('[Player] Failed to save $operation: $error');
   debugPrintStack(stackTrace: stackTrace);
-  await FirebaseCrashlytics.instance.recordError(
-    error,
-    stackTrace,
-    reason: 'Saving $operation in the background',
-    fatal: false,
-  );
 }
