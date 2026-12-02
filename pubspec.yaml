@@ -87,6 +87,8 @@ dev_dependencies:
     sdk: flutter
   flutter_test:
     sdk: flutter
+  freezed: ^2.5.7
+  json_serializable: ^6.9.0
   path_provider_platform_interface: ^2.1.2
 
 flutter:
