@@ -13,6 +13,7 @@ import '../../models/movie_stream_metadata.dart';
 import '../../models/provider_video_source.dart';
 import '../../video_providers/names.dart';
 import '../../video_providers/plavio_hd.dart';
+import '../../video_providers/nxsha.dart';
 import '../../video_providers/provider_loader.dart';
 import '../../video_providers/common.dart';
 import '../../functions/video_utils.dart';
@@ -184,6 +185,11 @@ OfflineDownloadRequest buildPlayerDownloadRequest({
   );
 }
 
+/// Which provider group the switcher sheet is showing. The pill row above
+/// the stream list switches between them; the state lives in the sheet,
+/// defaulting to Official (the scraper providers, as before).
+enum _ProviderTab { official, plavioHd, nxSha }
+
 class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
   late final StreamingDndSession _streamingDnd;
   late BetterPlayerController _betterPlayerController;
@@ -291,9 +297,14 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       {}; // Track which providers are being loaded
   final Map<String, String> _providerErrors = {};
   /// The PlavioHD stream URL currently playing, if the current source came
-  /// from the PlavioHD section of the provider switcher instead of a
+  /// from the PlavioHD tab of the provider switcher instead of a
   /// scraper provider. Null for provider sources.
   String? _currentPlavioStreamUrl;
+
+  /// The NxSha stream URL currently playing, if the current source came
+  /// from the NxSha tab of the provider switcher instead of a scraper
+  /// provider. Null for provider sources.
+  String? _currentNxshaStreamUrl;
   late final DateTime _analyticsSessionStartedAt;
   late final String _analyticsSessionId;
   late final WellnessPlaybackTracker _wellnessTracker;
@@ -2767,9 +2778,17 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
 
   void _showProviderSwitcher() {
     final providers = widget.availableProviders ?? const <VideoProvider>[];
-    // The PlavioHD section fetches live; start it before opening the sheet
-    // so the FutureBuilder below never re-fires on rebuild.
+    // The PlavioHD and NxSha sections fetch live; start them before
+    // opening the sheet so their FutureBuilders never re-fire on rebuild.
     Future<List<PlavioStream>>? plavioFuture = _plavioStreamsFuture();
+    Future<List<NxShaServer>>? nxshaServersFuture = _nxshaServersFuture();
+    // Sheet-local tab state: Official first (the current behavior — the
+    // scraper provider rows). The pill row above the list switches it.
+    // The NxSha tab also keeps which server is expanded and that server's
+    // in-flight sources fetch.
+    var tab = _ProviderTab.official;
+    NxShaServer? expandedNxshaServer;
+    Future<List<NxShaStream>>? nxshaSourcesFuture;
 
     showPlayerSheet<void>(
       context: context,
@@ -2783,9 +2802,11 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
             snap: true,
             builder: (context, scrollController) => PlayerSheetScaffold(
               title: tr('select_provider'),
-              subtitle: providers.isNotEmpty
-                  ? '${providers.length} ${tr('video_source')}'
-                  : 'PlavioHD',
+              subtitle: tab == _ProviderTab.plavioHd
+                  ? 'PlavioHD'
+                  : tab == _ProviderTab.nxSha
+                      ? 'NxSha'
+                      : '${providers.length} ${tr('video_source')}',
               actions: [
                 PlayerSheetAction(
                   icon: PhosphorIcons.x(),
@@ -2793,40 +2814,66 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
                   onPressed: () => Navigator.pop(sheetContext),
                 ),
               ],
-              child: ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+              child: Column(
                 children: [
-                  for (var i = 0; i < providers.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 2),
-                    _providerChoiceCard(
-                      providers[i],
-                      sheetContext,
-                      setSheetState,
-                    ),
-                  ],
-                  // PlavioHD streams, fetched live from the Stremio addon
-                  // (hd.plavio.site). A separate section below the scraper
-                  // providers — it keeps working when the scraper API has
-                  // no providers, and it aggregates the HDHub4u and
-                  // MoviesDrive sources, whose .cs3 plugins cannot run in
-                  // this app (see PlavioHd).
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      top: 16,
-                      bottom: 8,
-                      start: 4,
-                    ),
-                    child: Text(
-                      'PlavioHD',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontFamily: 'FigtreeBold',
-                        fontSize: 15,
-                      ),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Row(
+                      children: [
+                        _providerTabPill(
+                          context,
+                          'Official',
+                          tab == _ProviderTab.official,
+                          () => setSheetState(
+                            () => tab = _ProviderTab.official,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _providerTabPill(
+                          context,
+                          'PlavioHD',
+                          tab == _ProviderTab.plavioHd,
+                          () => setSheetState(
+                            () => tab = _ProviderTab.plavioHd,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _providerTabPill(
+                          context,
+                          'NxSha',
+                          tab == _ProviderTab.nxSha,
+                          () => setSheetState(
+                            () => tab = _ProviderTab.nxSha,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  FutureBuilder<List<PlavioStream>>(
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                      children: [
+                        if (tab == _ProviderTab.official) ...[
+                          if (providers.isEmpty)
+                            _plavioMessageRow(context, tr('no_video'))
+                          else
+                            for (var i = 0; i < providers.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 2),
+                              _providerChoiceCard(
+                                providers[i],
+                                sheetContext,
+                                setSheetState,
+                              ),
+                            ],
+                        ] else if (tab == _ProviderTab.plavioHd) ...[
+                          // PlavioHD streams, fetched live from the Stremio
+                          // addon (hd.plavio.site). Its own tab — it keeps
+                          // working when the scraper API has no providers,
+                          // and it aggregates the HDHub4u and MoviesDrive
+                          // sources, whose .cs3 plugins cannot run in this
+                          // app (see PlavioHd).
+                          FutureBuilder<List<PlavioStream>>(
                     future: plavioFuture,
                     builder: (context, snapshot) {
                       if (plavioFuture == null ||
@@ -2880,6 +2927,161 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
                         ],
                       );
                     },
+                  ),
+                        ] else ...[
+                          // NxSha servers, fetched live from nxsha.space.
+                          // Tapping a server fetches its sources at that
+                          // moment — the URLs are time-bound and IP-bound,
+                          // so they are never cached (see NxSha).
+                          FutureBuilder<List<NxShaServer>>(
+                            future: nxshaServersFuture,
+                            builder: (context, snapshot) {
+                              if (nxshaServersFuture == null ||
+                                  (snapshot.hasData &&
+                                      (snapshot.data ?? const []).isEmpty)) {
+                                return _plavioMessageRow(
+                                  context,
+                                  tr('no_video'),
+                                );
+                              }
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return _plavioMessageRow(
+                                  context,
+                                  tr('loading_video_sources'),
+                                  leading: const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                );
+                              }
+                              if (snapshot.hasError) {
+                                return _plavioMessageRow(
+                                  context,
+                                  tr('switch_provider_error'),
+                                  leading: Icon(
+                                    PhosphorIcons.warningCircle(),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .error,
+                                  ),
+                                  trailing: GlassPillButton(
+                                    label: tr('retry'),
+                                    onPressed: () {
+                                      setSheetState(() {
+                                        nxshaServersFuture =
+                                            _nxshaServersFuture();
+                                      });
+                                    },
+                                  ),
+                                );
+                              }
+                              final servers = snapshot.data ?? const [];
+                              return Column(
+                                children: [
+                                  for (var i = 0; i < servers.length; i++) ...[
+                                    if (i > 0) const SizedBox(height: 2),
+                                    _nxshaServerCard(
+                                      servers[i],
+                                      expanded:
+                                          expandedNxshaServer?.scraper ==
+                                              servers[i].scraper,
+                                      onTap: () {
+                                        setSheetState(() {
+                                          if (expandedNxshaServer?.scraper ==
+                                              servers[i].scraper) {
+                                            expandedNxshaServer = null;
+                                            nxshaSourcesFuture = null;
+                                          } else {
+                                            expandedNxshaServer = servers[i];
+                                            nxshaSourcesFuture =
+                                                _nxshaSourcesFuture(
+                                              servers[i],
+                                            );
+                                          }
+                                        });
+                                      },
+                                    ),
+                                    if (expandedNxshaServer?.scraper ==
+                                        servers[i].scraper) ...[
+                                      const SizedBox(height: 2),
+                                      FutureBuilder<List<NxShaStream>>(
+                                        future: nxshaSourcesFuture,
+                                        builder: (context, sourceSnapshot) {
+                                          if (sourceSnapshot.connectionState ==
+                                              ConnectionState.waiting) {
+                                            return _plavioMessageRow(
+                                              context,
+                                              tr('loading_video_sources'),
+                                              leading: const SizedBox.square(
+                                                dimension: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                          if (sourceSnapshot.hasError) {
+                                            return _plavioMessageRow(
+                                              context,
+                                              tr('switch_provider_error'),
+                                              leading: Icon(
+                                                PhosphorIcons.warningCircle(),
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .error,
+                                              ),
+                                              trailing: GlassPillButton(
+                                                label: tr('retry'),
+                                                onPressed: () {
+                                                  setSheetState(() {
+                                                    nxshaSourcesFuture =
+                                                        _nxshaSourcesFuture(
+                                                      servers[i],
+                                                    );
+                                                  });
+                                                },
+                                              ),
+                                            );
+                                          }
+                                          final sources = sourceSnapshot.data ??
+                                              const <NxShaStream>[];
+                                          if (sources.isEmpty) {
+                                            return _plavioMessageRow(
+                                              context,
+                                              tr('no_video'),
+                                            );
+                                          }
+                                          return Column(
+                                            children: [
+                                              for (var j = 0;
+                                                  j < sources.length;
+                                                  j++) ...[
+                                                if (j > 0)
+                                                  const SizedBox(height: 2),
+                                                _nxshaSourceCard(
+                                                  sources[j],
+                                                  servers[i],
+                                                  sheetContext,
+                                                  setSheetState,
+                                                ),
+                                              ],
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -2990,7 +3192,8 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     );
   }
 
-  /// A single muted line in the PlavioHD section (loading, error, empty).
+  /// A single muted line in the PlavioHD and NxSha tabs (loading, error,
+  /// empty).
   Widget _plavioMessageRow(
     BuildContext context,
     String message, {
@@ -3039,7 +3242,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
     );
   }
 
-  /// Plays one stream from the PlavioHD section. Mirrors [_switchToProvider]
+  /// Plays one stream from the PlavioHD tab. Mirrors [_switchToProvider]
   /// but the stream is already fetched: a single direct link, no provider
   /// load, no `_loadedProviders` cache entry (the URL is per-tap — caching
   /// it under 'plaviohd' would replay the first stream), and no sticky
@@ -3126,6 +3329,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       setState(() {
         _currentProviderCode = providerCode;
         _currentPlavioStreamUrl = stream.url;
+        _currentNxshaStreamUrl = null;
         _activeSources = Map.of(source.videoSources);
         _activeSubtitles = List.of(source.subtitles);
         _activeVideoFormats = Map.of(source.videoFormats);
@@ -3157,6 +3361,307 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
         } catch (playError) {
           debugPrint(
             'Unable to resume playback after PlavioHD: $playError',
+          );
+        }
+      }
+      // Provider errors are intentionally kept in debug logs only. Scraper
+      // and platform exceptions can contain URLs, native class names, and
+      // complete stack traces that should never be rendered in either
+      // player UI.
+      setState(
+        () => _providerErrors[stream.url] = tr('switch_provider_error'),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSwitchingProvider = false;
+          _loadingProviders.remove(stream.url);
+        });
+        if (switched) {
+          closeMenu();
+        } else {
+          if (widget.useTvControls) {
+            _tvControlsController.show(restorePreviousFocus: true);
+          }
+          refreshMenu();
+        }
+      }
+    }
+    return switched;
+  }
+
+  /// One pill in the switcher tab row: Official / PlavioHD / NxSha.
+  /// Selected pill is the accent fill, the rest muted — the same
+  /// GlassChip the stream badges use, blur off (scrolling sheet).
+  Widget _providerTabPill(
+    BuildContext context,
+    String label,
+    bool selected,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: GlassChip(
+        selected: selected,
+        blur: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected
+                  ? LiquidGlass.onSolidGold
+                  : BetterPlayerPanelColors.of(context).muted,
+              fontSize: 13,
+              fontFamily: 'FigtreeSB',
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Live NxSha servers for the title now playing, or null when the
+  /// title has no TMDB id to address the API with.
+  Future<List<NxShaServer>>? _nxshaServersFuture() {
+    if (widget.mediaType == MediaType.movie) {
+      final movieId = widget.movieMetadata?.movieId;
+      if (movieId == null) return null;
+      return NxSha.fetchServers(tmdbId: movieId, isMovie: true);
+    }
+    final tv = widget.tvMetadata;
+    if (tv?.tvId == null ||
+        tv?.seasonNumber == null ||
+        tv?.episodeNumber == null) {
+      return null;
+    }
+    return NxSha.fetchServers(
+      tmdbId: tv!.tvId!,
+      isMovie: false,
+      seasonNumber: tv.seasonNumber,
+      episodeNumber: tv.episodeNumber,
+    );
+  }
+
+  /// Sources for one NxSha server, fetched at the moment its row is
+  /// tapped — the URLs are time-bound and IP-bound, so they are never
+  /// cached or fetched ahead of playback.
+  Future<List<NxShaStream>> _nxshaSourcesFuture(NxShaServer server) {
+    if (widget.mediaType == MediaType.movie) {
+      final movieId = widget.movieMetadata?.movieId;
+      if (movieId == null) return Future.value(const <NxShaStream>[]);
+      return NxSha.fetchSources(
+        provider: server.scraper,
+        tmdbId: movieId,
+        isMovie: true,
+      );
+    }
+    final tv = widget.tvMetadata;
+    if (tv?.tvId == null ||
+        tv?.seasonNumber == null ||
+        tv?.episodeNumber == null) {
+      return Future.value(const <NxShaStream>[]);
+    }
+    return NxSha.fetchSources(
+      provider: server.scraper,
+      tmdbId: tv!.tvId!,
+      isMovie: false,
+      seasonNumber: tv.seasonNumber,
+      episodeNumber: tv.episodeNumber,
+    );
+  }
+
+  /// One NxSha server row in the provider switcher. Tapping expands it
+  /// to fetch that server's sources at that moment.
+  Widget _nxshaServerCard(
+    NxShaServer server, {
+    required bool expanded,
+    required VoidCallback onTap,
+  }) {
+    return PlayerChoiceCard(
+      title: server.name,
+      subtitle: server.quality,
+      selected: expanded,
+      trailing: Icon(
+        expanded ? PhosphorIcons.caretUp() : PhosphorIcons.caretDown(),
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        size: 18,
+      ),
+      onTap: _isSwitchingProvider ? null : onTap,
+    );
+  }
+
+  /// One NxSha source row under its server. Loading and error state are
+  /// keyed by the stream URL in the shared provider maps, the same way
+  /// PlavioHD rows are keyed.
+  Widget _nxshaSourceCard(
+    NxShaStream stream,
+    NxShaServer server,
+    BuildContext sheetContext,
+    StateSetter setSheetState,
+  ) {
+    final selected = stream.url == _currentNxshaStreamUrl;
+    final loading = _loadingProviders.contains(stream.url);
+    final error = _providerErrors[stream.url];
+    // Badges under the link: quality, then the server it came from.
+    // NxSha carries no language or size, so those badges stay off.
+    final badges = <String>[stream.quality, server.name];
+    return PlayerChoiceCard(
+      kicker: selected ? tr('player_now_playing') : null,
+      title: stream.displayLabel,
+      selected: selected,
+      subtitle: loading ? tr('loading_video_sources') : error,
+      subtitleWidget: loading || error != null
+          ? null
+          : PlayerStreamBadges(labels: badges),
+      trailing: loading
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : error == null
+              ? null
+              : Icon(
+                  PhosphorIcons.warningCircle(),
+                  color: Theme.of(context).colorScheme.error,
+                ),
+      onTap: selected || loading || _isSwitchingProvider
+          ? null
+          : () => _playNxshaStream(
+                stream,
+                server,
+                refreshMenu: () {
+                  if (sheetContext.mounted) setSheetState(() {});
+                },
+                closeMenu: () {
+                  if (sheetContext.mounted) {
+                    Navigator.pop(sheetContext);
+                  }
+                },
+              ),
+    );
+  }
+
+  /// Plays one stream from the NxSha tab. Mirrors [_playPlavioStream]
+  /// but the stream comes from a server row: a single direct link, no
+  /// provider load, no `_loadedProviders` cache entry (the URL is
+  /// time-bound and IP-bound — caching it would replay a dead link), and
+  /// no sticky provider save (NxSha is not in `availableProviders`, so a
+  /// saved code would not resolve on the next open). Link-expiry recovery
+  /// ([_refreshCurrentProviderSource]) also does not cover it, for the
+  /// same reason — a dead NxSha link shows the playback error view.
+  Future<bool> _playNxshaStream(
+    NxShaStream stream,
+    NxShaServer server, {
+    required VoidCallback refreshMenu,
+    required VoidCallback closeMenu,
+  }) async {
+    if (_isSwitchingProvider) return false;
+    const providerCode = 'nxsha';
+    if (_currentNxshaStreamUrl == stream.url) return false;
+
+    setState(() {
+      _isSwitchingProvider = true;
+      _loadingProviders.add(stream.url);
+      _providerErrors.remove(stream.url);
+    });
+    refreshMenu();
+
+    final position =
+        _betterPlayerController.videoPlayerController?.value.position ??
+            Duration.zero;
+    final wasPlaying =
+        _betterPlayerController.videoPlayerController?.value.isPlaying == true;
+    final previousDataSource = _betterPlayerController.betterPlayerDataSource;
+    var replacementStarted = false;
+    var switched = false;
+    try {
+      await _betterPlayerController.pause();
+      final result = ProviderLoadResult(
+        videoLinks: [
+          RegularVideoLinks(
+            url: stream.url,
+            quality: stream.quality,
+            server: server.name,
+            isM3U8: stream.isM3U8,
+            isDash: stream.url.toLowerCase().contains('.mpd'),
+            headers: stream.headers,
+          ),
+        ],
+        success: true,
+      );
+      final source = ProviderVideoSource(
+        providerCode: providerCode,
+        providerName: 'NxSha',
+        videoSources: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoLinksToMap(result.videoLinks!),
+        ),
+        videoFormats: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoFormatsToMap(result.videoLinks!),
+        ),
+        videoHeaders: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoHeadersToMap(result.videoLinks!),
+        ),
+        videoSizeTokens: VideoUtils.reverseVideoQualityMap(
+          VideoUtils.convertVideoSizeTokensToMap(result.videoLinks!),
+        ),
+        subtitles: const [],
+        rawVideoLinks: result.videoLinks!,
+      );
+
+      if (!mounted) return false;
+      replacementStarted = true;
+      _preRollActive = false;
+      await _betterPlayerController.setupDataSource(
+        _buildDataSource(
+          sources: source.videoSources,
+          subtitles: source.subtitles,
+          videoFormats: source.videoFormats,
+          videoHeaders: source.videoHeaders,
+        ),
+        initialPosition: position,
+      );
+      _applyPreferredAdaptiveQuality();
+      unawaited(_applySavedPlaybackPreferences());
+      if (!wasPlaying) await _betterPlayerController.pause();
+      unawaited(_loadIntroDbTimings());
+
+      if (!mounted) return false;
+      setState(() {
+        _currentProviderCode = providerCode;
+        _currentNxshaStreamUrl = stream.url;
+        _currentPlavioStreamUrl = null;
+        _activeSources = Map.of(source.videoSources);
+        _activeSubtitles = List.of(source.subtitles);
+        _activeVideoFormats = Map.of(source.videoFormats);
+        _activeVideoHeaders = Map.of(source.videoHeaders);
+        _activeVideoSizeTokens = Map.of(source.videoSizeTokens);
+        final switchedDuration = _betterPlayerController
+            .videoPlayerController?.value.duration?.inSeconds;
+        if (switchedDuration != null) duration = switchedDuration;
+      });
+      switched = true;
+    } catch (error) {
+      debugPrint('[Player] NxSha stream failed: $error');
+      if (!mounted) return false;
+      if (replacementStarted && previousDataSource != null) {
+        try {
+          await _betterPlayerController.setupDataSource(
+            previousDataSource,
+            initialPosition: position,
+          );
+          if (!wasPlaying) await _betterPlayerController.pause();
+        } catch (restoreError) {
+          debugPrint(
+            'Unable to restore provider after NxSha: $restoreError',
+          );
+        }
+      } else if (wasPlaying) {
+        try {
+          await _betterPlayerController.play();
+        } catch (playError) {
+          debugPrint(
+            'Unable to resume playback after NxSha: $playError',
           );
         }
       }
@@ -3327,6 +3832,7 @@ class _PlayerOneState extends State<PlayerOne> with WidgetsBindingObserver {
       setState(() {
         _currentProviderCode = providerCode;
         _currentPlavioStreamUrl = null;
+        _currentNxshaStreamUrl = null;
         _activeSources = Map.of(nextSource.videoSources);
         _activeSubtitles = List.of(nextSource.subtitles);
         _activeVideoFormats = Map.of(nextSource.videoFormats);
