@@ -43,12 +43,13 @@ class AppDependencyProvider extends ChangeNotifier {
   }
 
   String _flixquestAPIUrl = flixquestApiUrl;
-  // Dev's own scraper host (from the original APK). With no URL configured
-  // at all, the providers list is empty and no stream servers appear. The
-  // host is quota-limited right now (HTTP 429), but it recovers on its own
-  // when the quota resets — so it stays the built-in default.
-  static const _defaultScraperApiUrl =
-      'https://jiofix.aadilsamjeed.workers.dev';
+  // Dev's current scraper host, from the official app's Firebase Remote
+  // Config (flixquest_api_instances / flixquest_api_url_v2, fetched
+  // 2026-12-04). The old jiofix workers are gone (HTTP 404), so without
+  // this the providers list stays at the 6 hardcoded direct ones. Our
+  // fork has no Remote Config, so this default is the only source — if
+  // the dev moves hosts again, update it here.
+  static const _defaultScraperApiUrl = 'https://scraper.flix.quest/';
 
   String get configuredFlixquestAPIURL {
     final configured = _flixquestAPIUrl.trim().isNotEmpty
